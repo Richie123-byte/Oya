@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oya</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:480px;font:16px system-ui,sans-serif}
+header{background:#1257d6;color:#fff;padding:14px;font-size:22px;font-weight:700}
+section,article{margin:10px;padding:12px;border:1px solid #8aa8e0;border-radius:14px;overflow-wrap:anywhere}
+input,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-top:8px;border-radius:10px;border:1px solid #1257d6}
+button{background:#1257d6;color:#fff}
+.me{margin-left:48px;background:#1257d6;color:#fff}
+audio{max-width:100%}
+[hidden]{display:none!important}
+</style></head><body>
+<header>Oya</header>
+<section id="auth">
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password (6+ characters)">
+<button id="in">Sign in</button><button id="up">Create account</button>
+</section>
+<section id="bar" hidden><b id="bt"></b><button id="ans">Answer</button><button id="end">Hang up</button></section>
+<div id="home" hidden>
+<section><input id="friend" type="email" placeholder="Friend's email"><button id="add">Start chat</button><button id="out">Sign out</button></section>
+<div id="list"></div>
+</div>
+<div id="room" hidden>
+<section><b id="rt"></b><button id="back">Back</button><button id="call">📞 Call</button></section>
+<div id="msgs"></div>
+<section><input id="m" placeholder="Message"><button id="send">Send</button><button id="vn">🎤 Record voice note</button></section>
+</div>
+<audio id="remote" autoplay playsinline></audio>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyDNmHnrQUAIWYWRwK7cVveuEFn26aeQjYE",authDomain:"oyaa-e867e.firebaseapp.com",projectId:"oyaa-e867e",appId:"1:858836249844:web:6bf85643ddd50e1e2642a1"});
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+let me=null,room=null,chats=[],stopC=null,stopM=null,rec=null,pc=null,mic=null,callId=null,ring=null;
+const fail=e=>alert(e.message);
+const chat=id=>db.collection('chats').doc(id);
+const other=c=>c.members.find(x=>x!==me)||me;
+function view(v){$('auth').hidden=!!me;$('home').hidden=v!=='home';$('room').hidden=v!=='room'}
+$('in').onclick=()=>auth.signInWithEmailAndPassword($('email').value.trim(),$('pass').value).catch(fail);
+$('up').onclick=()=>auth.createUserWithEmailAndPassword($('email').value.trim(),$('pass').value).catch(fail);
+$('out').onclick=()=>{hang();auth.signOut()};
+auth.onAuthStateChanged(u=>{
+if(stopC)stopC();if(stopM)stopM();chats=[];room=null;
+me=u?u.email:null;view(u?'home':'');
+if(!u)return;
+db.collection('users').doc(me).set({uid:u.uid}).catch(fail);
+stopC=db.collection('chats').where('members','array-contains',me).onSnapshot(s=>{
+chats=s.docs.map(d=>({id:d.id,...d.data()}));draw();calls()},fail);
+});
+function draw(){
+const L=$('list');L.textContent='';
+chats.forEach(c=>{const a=document.createElement('article');a.textContent=other(c);a.onclick=()=>open_(c.id,other(c));L.append(a)});
+}
+$('add').onclick=async()=>{
+const f=$('friend').value.trim().toLowerCase();
+if(!f||f===me)return alert("Type your friend's email.");
+try{
+if(!(await db.collection('users').doc(f).get()).exists)return alert('That person has not joined Oya yet.');
+const m=[me,f].sort(),id=m.join('_');
+await chat(id).set({members:m},{merge:true});open_(id,f);
+}catch(e){fail(e)}
+};
+function open_(id,name){
+if(stopM)stopM();room=id;$('rt').textContent=name;$('msgs').textContent='';view('room');
+stopM=chat(id).collection('messages').orderBy('at').onSnapshot(s=>{
+s.docChanges().forEach(ch=>{
+if(ch.type!=='added')return;
+const x=ch.doc.data(),a=document.createElement('article');
+if(x.from===me)a.className='me';
+if(x.audio){const p=document.createElement('audio');p.controls=true;fetch(x.audio).then(r=>r.blob()).then(b=>p.src=URL.createObjectURL(b));a.append(p)}
+else a.textContent=x.text;
+$('msgs').append(a)});
+scrollTo(0,document.body.scrollHeight)},fail);
+}
+$('back').onclick=()=>{if(rec)rec.stop();if(stopM)stopM();room=null;view('home')};
+const post=(id,data)=>chat(id).collection('messages').add({from:me,at:Date.now(),...data}).catch(fail);
+$('send').onclick=()=>{const t=$('m').value.trim();if(t){post(room,{text:t});$('m').value=''}};
+$('vn').onclick=async()=>{
+if(rec)return rec.stop();
+try{
+const s=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[],id=room;
+const r=rec=new MediaRecorder(s,{audioBitsPerSecond:32000});
+r.ondataavailable=e=>parts.push(e.data);
+r.onstop=()=>{
+clearTimeout(r.t);s.getTracks().forEach(t=>t.stop());rec=null;$('vn').textContent='🎤 Record voice note';
+const f=new FileReader();
+f.onload=()=>f.result.length<900000?post(id,{audio:f.result}):alert('Voice note too long.');
+f.readAsDataURL(new Blob(parts,{type:r.mimeType}));
+};
+r.start();r.t=setTimeout(()=>r.stop(),30000);$('vn').textContent='⏹ Stop and send';
+}catch(e){fail(e)}
+};
+async function peer(){
+mic=await navigator.mediaDevices.getUserMedia({audio:true});
+pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+pc.ontrack=e=>{$('remote').srcObject=e.streams[0];$('remote').play().catch(()=>{})};
+}
+const gathered=()=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')ok()};setTimeout(ok,3000)});
+function banner(text,answer){$('bar').hidden=false;$('bt').textContent=text;$('ans').hidden=!answer}
+$('call').onclick=async()=>{
+if(callId||ring)return;
+try{
+callId=room;banner('Calling…');await peer();
+await pc.setLocalDescription(await pc.createOffer());await gathered();
+await chat(callId).update({call:{from:me,at:Date.now(),offer:pc.localDescription.sdp}});
+}catch(e){fail(e);hang()}
+};
+$('ans').onclick=async()=>{
+const c=ring;ring=null;callId=c.id;banner('On call');
+try{
+await peer();
+await pc.setRemoteDescription({type:'offer',sdp:c.call.offer});
+await pc.setLocalDescription(await pc.createAnswer());await gathered();
+await chat(c.id).update({'call.answer':pc.localDescription.sdp});
+}catch(e){fail(e);hang()}
+};
+function calls(){
+if(callId){
+const c=chats.find(x=>x.id===callId);
+if(!c||!pc)return;
+if(c.call===null)return hang(true);
+if(c.call&&c.call.from===me&&c.call.answer&&pc.signalingState==='have-local-offer'){
+pc.setRemoteDescription({type:'answer',sdp:c.call.answer}).catch(fail);banner('On call')}
+return;
+}
+ring=chats.find(c=>c.call&&c.call.from!==me&&!c.call.answer&&Date.now()-c.call.at<60000)||null;
+if(ring)banner(other(ring)+' is calling',true);else $('bar').hidden=true;
+}
+function hang(remote){
+const id=callId||(ring&&ring.id);
+callId=null;ring=null;$('bar').hidden=true;
+if(pc)pc.close();pc=null;
+if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;
+if(id&&!remote)chat(id).update({call:null}).catch(fail);
+}
+$('end').onclick=()=>hang();
+</script></body></html>
