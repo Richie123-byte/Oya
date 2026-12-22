@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b5cff">
-<title>Oya</title> <link rel="manifest" href="manifest.json">
+<title>Oya</title>
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box;margin:0}
@@ -43,6 +44,9 @@ main>.act{margin:10px 14px;flex:none}
 #call{position:fixed;inset:0;z-index:5;background:#0b5cff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:20px}
 #call button{font:inherit;padding:14px 36px;border-radius:30px;border:0;background:#fff;color:#0b5cff}
 #call #hang{background:#d92d20;color:#fff}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#fff;border-top:2px solid #0b5cff;padding:16px;display:flex;flex-direction:column;gap:10px}
+.sheet button{font:inherit;padding:12px;border-radius:24px;border:1px solid #0b5cff;background:#fff;color:#0b5cff}
+.link{font:inherit;background:none;border:0;color:#b42318;padding:22px;order:1;flex:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -51,6 +55,7 @@ main>.act{margin:10px 14px;flex:none}
   <button id="back" aria-label="Back" hidden>←</button>
   <b id="title">Oya</b>
   <button id="callbtn" aria-label="Voice call" hidden>📞</button>
+  <button id="more" aria-label="Report or block" hidden>⋮</button>
   <button id="out" hidden>Sign out</button>
 </header>
 <nav hidden><button class="on">Chats</button><button>Market</button><button>Gigs</button><button>Status</button><button>Calls</button></nav>
@@ -59,6 +64,14 @@ main>.act{margin:10px 14px;flex:none}
   <audio id="remote" autoplay></audio>
   <button id="answer">Answer</button><button id="hang">End call</button>
 </div>
+<div id="menu" class="sheet" hidden>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="closemenu">Cancel</button>
+</div>
+<form id="del" class="sheet" hidden>
+  <p>This permanently deletes your account, your posts and messages you sent.</p>
+  <input id="delpass" type="password" placeholder="Your password" required>
+  <button>Delete my account</button><button type="button" id="delno">Cancel</button>
+</form>
 <form id="auth">
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
   <input id="email" type="email" placeholder="Email" required>
@@ -81,9 +94,10 @@ main>.act{margin:10px 14px;flex:none}
 </form>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
+  reauthenticateWithCredential,EmailAuthProvider,deleteUser}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -127,25 +141,29 @@ function clear() {
   stops.forEach(s => s()); stops = [];
   if (rec) { rec.cancelled = true; rec.stop(); }
   list.replaceChildren();
-  $("sell").hidden = true;
+  $("sell").hidden = $("menu").hidden = $("del").hidden = true;
 }
 
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
   stopRinging?.(); stopRinging = null; endCall();
-  if (user) listenForCalls(user);
+  stopBlocked?.(); stopBlocked = null; blocked = new Set();
+  if (user) {
+    listenForCalls(user);
+    stopBlocked = onSnapshot(collection(db, "users", user.uid, "blocked"), s => blocked = new Set(s.docs.map(d => d.id)), fail);
+  }
   list.hidden = $("out").hidden = !user;
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
   }
-  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = true; $("title").textContent = "Oya"; }
+  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = true; $("title").textContent = "Oya"; }
 });
 
 function screen(title, inChat) {
   clear();
   $("title").textContent = title;
-  $("send").hidden = $("back").hidden = $("callbtn").hidden = !inChat;
+  $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = !inChat;
   nav.hidden = $("out").hidden = inChat;
   list.className = inChat ? "chat" : "";
 }
@@ -177,6 +195,7 @@ function home(tab = "Chats") {
         row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
       }, fail));
     });
+    el("button", "link", "Delete account").onclick = () => $("del").hidden = false;
   }, fail));
 }
 
@@ -189,7 +208,7 @@ function market(gigs) {
   stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => {
     list.replaceChildren();
     el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
-    const posts = snap.docs.filter(d => (d.data().kind === "gig") === gigs);
+    const posts = snap.docs.filter(d => (d.data().kind === "gig") === gigs && !blocked.has(d.data().seller));
     if (!posts.length) el("p", "note", gigs ? "No jobs yet. Post the first one." : "Nothing for sale yet. Post the first item.");
     posts.forEach(d => {
       const m = d.data(), box = el("div", "item", "");
@@ -200,6 +219,7 @@ function market(gigs) {
       const mine = m.seller === auth.currentUser.uid;
       el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
         mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
+      if (!mine) el("button", "link", "Report post", box).onclick = () => report(m.seller, d.id);
     });
   }, fail));
 }
@@ -232,6 +252,16 @@ $("sell").onsubmit = async e => {
 function openChat(uid, name) {
   screen(name, true);
   $("callbtn").onclick = () => startCall(uid, name);
+  $("more").onclick = () => {
+    const ref = doc(db, "users", auth.currentUser.uid, "blocked", uid), was = blocked.has(uid);
+    $("blockbtn").textContent = (was ? "Unblock " : "Block ") + name;
+    $("blockbtn").onclick = () => {
+      (was ? deleteDoc(ref) : setDoc(ref, {at: serverTimestamp()})).catch(fail);
+      $("menu").hidden = true;
+    };
+    $("reportbtn").onclick = () => report(uid, "");
+    $("menu").hidden = false;
+  };
   chatId = idWith(uid);
   stops.push(onSnapshot(query(messages(chatId), orderBy("at")), snap => {
     list.replaceChildren();
@@ -342,7 +372,7 @@ function listenForCalls(user) {
     snap.docChanges().forEach(({type, doc: d}) => {
       const m = d.data();
       if (type === "removed" && call?.ref?.id === d.id) endCall(false);
-      if (type === "added" && !call && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
+      if (type === "added" && !call && !blocked.has(m.from) && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
         call = {ref: d.ref, offer: m.offer};
         showCall(m.name, "Incoming voice call", true);
       }
@@ -362,6 +392,39 @@ $("answer").onclick = async () => {
   } catch (e) { callFailed(c, e); }
 };
 $("hang").onclick = () => endCall();
+
+let blocked = new Set(), stopBlocked = null;
+$("closemenu").onclick = () => $("menu").hidden = true;
+$("delno").onclick = () => $("del").hidden = true;
+
+async function report(about, item) {
+  const reason = prompt("Why are you reporting this?")?.trim();
+  if (!reason) return;
+  try {
+    await addDoc(collection(db, "reports"), {from: auth.currentUser.uid, about, item, reason: reason.slice(0, 500), at: serverTimestamp()});
+    $("menu").hidden = true;
+    alert("Report sent.");
+  } catch (e) { fail(e); }
+}
+
+$("del").onsubmit = async e => {
+  e.preventDefault();
+  const user = auth.currentUser, me = user.uid, button = e.submitter;
+  const wipe = async q => { for (const d of (await getDocs(q)).docs) await deleteDoc(d.ref); };
+  button.disabled = true;
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $("delpass").value));
+    await wipe(query(collection(db, "listings"), where("seller", "==", me)));
+    for (const u of (await getDocs(collection(db, "users"))).docs)
+      if (u.id !== me) await wipe(query(messages(idWith(u.id)), where("from", "==", me)));
+    await wipe(collection(db, "users", me, "blocked"));
+    await setDoc(doc(db, "users", me), {deleted: true});
+    await deleteUser(user);
+    $("del").reset();
+    alert("Account deleted.");
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
 
 $("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
 $("send").onsubmit = e => {
