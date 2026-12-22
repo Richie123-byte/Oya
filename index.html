@@ -123,7 +123,10 @@ function clear() {
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
   list.hidden = $("out").hidden = !user;
-  if (user) home();
+  if (user) {
+    setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
+    home();
+  }
   else { clear(); nav.hidden = $("send").hidden = $("back").hidden = true; $("title").textContent = "Oya"; }
 });
 
@@ -145,7 +148,7 @@ function home(tab = "Chats") {
   stops.push(onSnapshot(collection(db, "users"), snap => {
     rowStops.forEach(s => s()); rowStops = [];
     list.replaceChildren();
-    const others = snap.docs.filter(d => d.id !== auth.currentUser.uid);
+    const others = snap.docs.filter(d => d.id !== auth.currentUser.uid && d.data().name);
     if (!others.length) el("p", "note", "Invite a friend to create an account. They will appear here.");
     others.forEach(d => {
       const name = d.data().name, row = el("button", "row", "");
