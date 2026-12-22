@@ -47,6 +47,7 @@ main>.act{margin:10px 14px;flex:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#fff;border-top:2px solid #0b5cff;padding:16px;display:flex;flex-direction:column;gap:10px}
 .sheet button{font:inherit;padding:12px;border-radius:24px;border:1px solid #0b5cff;background:#fff;color:#0b5cff}
 .link{font:inherit;background:none;border:0;color:#b42318;padding:22px;order:1;flex:none}
+#auth #forgot{background:none;border:0;color:#0b5cff}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -78,6 +79,7 @@ main>.act{margin:10px 14px;flex:none}
   <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
   <button name="in">Sign in</button>
   <button name="up">Create account</button>
+  <button type="button" id="forgot">Forgot password?</button>
   <p id="err" role="alert"></p>
   <a href="privacy.html">Privacy policy</a>
 </form>
@@ -96,7 +98,7 @@ main>.act{margin:10px 14px;flex:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
-  reauthenticateWithCredential,EmailAuthProvider,deleteUser}
+  reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -136,6 +138,15 @@ $("auth").onsubmit = async e => {
       await setDoc(doc(db, "users", user.uid), {name});
     } else await signInWithEmailAndPassword(auth, email, pass);
   } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
+};
+
+$("forgot").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return $("err").textContent = "Type your email first, then tap Forgot password.";
+  try {
+    await sendPasswordResetEmail(auth, email);
+    $("err").textContent = "If that email has an account, a reset link is on its way. Check spam too.";
+  } catch (x) { $("err").textContent = "Could not send: " + x.code; }
 };
 
 function clear() {
