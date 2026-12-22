@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b5cff">
+<title>Oya</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px system-ui,sans-serif;color:#0d1b3d;background:#fff;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:#0b5cff;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+header b{font-size:21px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header button{background:none;border:0;color:#fff;font:inherit}
+nav{display:flex;background:#0b5cff}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#cfe0ff;font:600 14px system-ui;padding:11px 2px}
+nav .on{color:#fff;border-color:#fff}
+main{flex:1;overflow:auto;display:flex;flex-direction:column}
+main.chat{background:#e8f0ff;padding:10px;gap:5px}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;border:0;background:#fff;font:inherit;color:inherit;text-align:left;border-bottom:1px solid #eef2fc}
+.av{width:48px;height:48px;border-radius:50%;background:#0b5cff;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.info{flex:1;min-width:0}
+.info div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#66718f;font-size:14px}
+.info b{font-size:16px;color:#0d1b3d}
+small{font-size:11px;opacity:.7}
+.msg{max-width:82%;align-self:flex-start;background:#fff;border-radius:12px 12px 12px 3px;padding:7px 10px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 1px 1px #0d1b3d22}
+.msg.me{align-self:flex-end;background:#0b5cff;color:#fff;border-radius:12px 12px 3px 12px}
+.msg small{display:block;text-align:right}
+audio{display:block;width:230px;max-width:100%}
+.note{margin:auto;padding:30px;text-align:center;color:#66718f}
+form{display:flex;gap:8px}
+input,form button{font:inherit;padding:12px 14px;border-radius:24px;border:1px solid #c5d4f5}
+form button{background:#0b5cff;color:#fff;border-color:#0b5cff}
+#send{padding:8px;background:#e8f0ff}
+#send input{flex:1;min-width:0}
+#auth,#sell{flex-direction:column;padding:24px}
+#sell{padding:12px;overflow:auto;flex:none;max-height:70%}
+.item{padding:12px 14px;border-bottom:1px solid #eef2fc;flex:none}
+.item img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block;margin-bottom:8px}
+.item div{overflow-wrap:anywhere}
+.act{font:inherit;padding:9px 14px;border-radius:24px;border:0;background:#0b5cff;color:#fff;margin-top:8px}
+main>.act{margin:10px 14px;flex:none}
+#call{position:fixed;inset:0;z-index:5;background:#0b5cff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:20px}
+#call button{font:inherit;padding:14px 36px;border-radius:30px;border:0;background:#fff;color:#0b5cff}
+#call #hang{background:#d92d20;color:#fff}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button id="back" aria-label="Back" hidden>←</button>
+  <b id="title">Oya</b>
+  <button id="callbtn" aria-label="Voice call" hidden>📞</button>
+  <button id="out" hidden>Sign out</button>
+</header>
+<nav hidden><button class="on">Chats</button><button>Market</button><button>Gigs</button><button>Status</button><button>Calls</button></nav>
+<div id="call" hidden>
+  <b id="who"></b><p id="state" aria-live="polite"></p>
+  <audio id="remote" autoplay></audio>
+  <button id="answer">Answer</button><button id="hang">End call</button>
+</div>
+<form id="auth">
+  <input id="name" placeholder="Your name (new accounts)" maxlength="40">
+  <input id="email" type="email" placeholder="Email" required>
+  <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
+  <button name="in">Sign in</button>
+  <button name="up">Create account</button>
+  <p id="err" role="alert"></p>
+</form>
+<form id="sell" hidden>
+  <input id="what" placeholder="What are you selling?" required maxlength="80">
+  <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
+  <input id="where" placeholder="City and country" required maxlength="60">
+  <input id="photo" type="file" accept="image/*">
+  <button>Post</button>
+</form>
+<main id="list" hidden></main>
+<form id="send" hidden>
+  <input id="text" placeholder="Message" autocomplete="off" maxlength="2000">
+  <button id="go">🎤</button>
+</form>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyDNmHnrQUAIWYWRwK7cVveuEFn26aeQjYE",
+  authDomain: "oyaa-e867e.firebaseapp.com",
+  projectId: "oyaa-e867e",
+  storageBucket: "oyaa-e867e.firebasestorage.app",
+  messagingSenderId: "858836249844",
+  appId: "1:858836249844:web:6bf85643ddd50e1e2642a1"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const list = $("list"), nav = document.querySelector("nav");
+let stops = [], chatId, rec;
+const fail = e => alert("Something went wrong: " + (e.code || e.message));
+const messages = id => collection(db, "chats", id, "messages");
+const idWith = uid => [auth.currentUser.uid, uid].sort().join("_");
+const time = m => (m.at?.toDate() ?? new Date()).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+function el(tag, cls, text, parent = list) {
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+$("auth").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const email = $("email").value, pass = $("pass").value, name = $("name").value.trim();
+  try {
+    if (e.submitter.name === "up") {
+      if (!name) return $("err").textContent = "Enter your name.";
+      const {user} = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(user, {displayName: name});
+      await setDoc(doc(db, "users", user.uid), {name});
+    } else await signInWithEmailAndPassword(auth, email, pass);
+  } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
+};
+
+function clear() {
+  stops.forEach(s => s()); stops = [];
+  if (rec) { rec.cancelled = true; rec.stop(); }
+  list.replaceChildren();
+  $("sell").hidden = true;
+}
+
+onAuthStateChanged(auth, user => {
+  $("auth").hidden = !!user;
+  stopRinging?.(); stopRinging = null; endCall();
+  if (user) listenForCalls(user);
+  list.hidden = $("out").hidden = !user;
+  if (user) {
+    setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
+    home();
+  }
+  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = true; $("title").textContent = "Oya"; }
+});
+
+function screen(title, inChat) {
+  clear();
+  $("title").textContent = title;
+  $("send").hidden = $("back").hidden = $("callbtn").hidden = !inChat;
+  nav.hidden = $("out").hidden = inChat;
+  list.className = inChat ? "chat" : "";
+}
+
+function home(tab = "Chats") {
+  screen("Oya", false);
+  [...nav.children].forEach(b => b.className = b.textContent === tab ? "on" : "");
+  if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
+  if (tab !== "Chats") return el("p", "note", tab === "Calls" ? "To call someone, open their chat and tap 📞." : tab + " is coming next.");
+  let rowStops = [];
+  stops.push(() => rowStops.forEach(s => s()));
+  stops.push(onSnapshot(collection(db, "users"), snap => {
+    rowStops.forEach(s => s()); rowStops = [];
+    list.replaceChildren();
+    const others = snap.docs.filter(d => d.id !== auth.currentUser.uid && d.data().name);
+    if (!others.length) el("p", "note", "Invite a friend to create an account. They will appear here.");
+    others.forEach(d => {
+      const name = d.data().name, row = el("button", "row", "");
+      el("span", "av", name[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", name, info);
+      const last = el("div", "", "Tap to chat", info), at = el("small", "", "", row);
+      row.onclick = () => openChat(d.id, name);
+      rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), s => {
+        const m = s.docs[0]?.data();
+        if (!m) return;
+        last.textContent = m.audio ? "🎤 Voice note" : m.text;
+        at.textContent = time(m);
+        row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
+      }, fail));
+    });
+  }, fail));
+}
+
+function market(gigs) {
+  $("sell").reset();
+  $("sell").dataset.kind = gigs ? "gig" : "item";
+  $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
+  $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
+  $("photo").hidden = gigs;
+  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => {
+    list.replaceChildren();
+    el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
+    const posts = snap.docs.filter(d => (d.data().kind === "gig") === gigs);
+    if (!posts.length) el("p", "note", gigs ? "No jobs yet. Post the first one." : "Nothing for sale yet. Post the first item.");
+    posts.forEach(d => {
+      const m = d.data(), box = el("div", "item", "");
+      if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
+      el("div", "", m.what, box);
+      el("b", "", m.price, box);
+      el("div", "", m.where + " · " + m.name, box);
+      const mine = m.seller === auth.currentUser.uid;
+      el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
+        mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
+    });
+  }, fail));
+}
+
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 700 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = img.width * k; c.height = img.height * k;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.7);
+}
+
+$("sell").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter, kind = $("sell").dataset.kind, file = kind === "item" && $("photo").files[0];
+  button.disabled = true;
+  try {
+    await addDoc(collection(db, "listings"), {
+      kind,
+      what: $("what").value.trim(), price: $("price").value.trim(), where: $("where").value.trim(),
+      photo: file ? await shrink(file) : "",
+      seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()
+    });
+    $("sell").reset(); $("sell").hidden = true;
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+
+function openChat(uid, name) {
+  screen(name, true);
+  $("callbtn").onclick = () => startCall(uid, name);
+  chatId = idWith(uid);
+  stops.push(onSnapshot(query(messages(chatId), orderBy("at")), snap => {
+    list.replaceChildren();
+    snap.forEach(d => {
+      const m = d.data();
+      const b = el("div", m.from === auth.currentUser.uid ? "msg me" : "msg", "");
+      if (m.audio?.startsWith("data:audio/")) {
+        const a = el("audio", "", "", b); a.controls = true; a.src = m.audio;
+      } else el("span", "", m.text, b);
+      el("small", "", time(m), b);
+    });
+    list.scrollTop = list.scrollHeight;
+  }, fail));
+}
+
+const send = (data, id = chatId) =>
+  addDoc(messages(id), {...data, from: auth.currentUser.uid, at: serverTimestamp()}).catch(fail);
+
+async function record() {
+  const id = chatId;
+  const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  const r = new MediaRecorder(stream, {audioBitsPerSecond: 24000}), parts = [];
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearTimeout(r.timer);
+    rec = null; $("go").textContent = "🎤"; $("text").placeholder = "Message";
+    if (r.cancelled) return;
+    const file = new FileReader();
+    file.onload = () => file.result.length < 900000 ? send({audio: file.result}, id) : alert("Voice note too long.");
+    file.readAsDataURL(new Blob(parts, {type: r.mimeType || "audio/webm"}));
+  };
+  r.start(); rec = r;
+  r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
+  $("go").textContent = "⏹"; $("text").placeholder = "Recording… tap ⏹ to send";
+}
+
+let call = null, stopRinging = null;
+
+function showCall(name, state, incoming) {
+  $("who").textContent = name; $("state").textContent = state;
+  $("answer").hidden = !incoming; $("call").hidden = false;
+}
+
+function endCall(remove = true) {
+  const c = call;
+  if (!c) return;
+  call = null;
+  c.stop?.(); clearTimeout(c.timer);
+  c.mic?.getTracks().forEach(t => t.stop()); c.pc?.close();
+  if (remove && c.ref) deleteDoc(c.ref).catch(() => {});
+  $("remote").srcObject = null; $("call").hidden = true;
+}
+
+async function connect(c) {
+  const mic = await navigator.mediaDevices.getUserMedia({audio: true});
+  if (c !== call) { mic.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
+  c.mic = mic;
+  c.pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+  mic.getTracks().forEach(t => c.pc.addTrack(t, mic));
+  c.pc.ontrack = e => { $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {}); };
+  c.pc.onconnectionstatechange = () => {
+    if (c.pc.connectionState === "connected") { clearTimeout(c.timer); $("state").textContent = "Connected"; }
+    if (c.pc.connectionState === "failed") $("state").textContent = "Could not connect. Try Wi-Fi.";
+  };
+}
+
+const gathered = pc => new Promise(done => {
+  if (pc.iceGatheringState === "complete") return done();
+  pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && done());
+  setTimeout(done, 3000);
+});
+
+function callFailed(c, e) {
+  if (c !== call) return;
+  endCall();
+  alert("Call failed: " + (e.code || e.message));
+}
+
+async function startCall(uid, name) {
+  if (call) return;
+  const c = call = {};
+  showCall(name, "Calling…", false);
+  try {
+    await connect(c);
+    await c.pc.setLocalDescription(await c.pc.createOffer());
+    await gathered(c.pc);
+    if (c !== call) return;
+    c.ref = doc(collection(db, "calls"));
+    await setDoc(c.ref, {from: auth.currentUser.uid, to: uid, name: auth.currentUser.displayName || "Oya user",
+      offer: c.pc.localDescription.sdp, at: serverTimestamp()});
+    if (c !== call) return;
+    c.timer = setTimeout(() => c === call && endCall(), 45000);
+    c.stop = onSnapshot(c.ref, snap => {
+      if (c !== call) return;
+      if (!snap.exists()) return endCall(false);
+      const sdp = snap.data().answer;
+      if (sdp && !c.answered) {
+        c.answered = true; $("state").textContent = "Connecting…";
+        c.pc.setRemoteDescription({type: "answer", sdp}).catch(e => callFailed(c, e));
+      }
+    }, e => callFailed(c, e));
+  } catch (e) { callFailed(c, e); }
+}
+
+function listenForCalls(user) {
+  stopRinging = onSnapshot(query(collection(db, "calls"), where("to", "==", user.uid)), snap => {
+    snap.docChanges().forEach(({type, doc: d}) => {
+      const m = d.data();
+      if (type === "removed" && call?.ref?.id === d.id) endCall(false);
+      if (type === "added" && !call && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
+        call = {ref: d.ref, offer: m.offer};
+        showCall(m.name, "Incoming voice call", true);
+      }
+    });
+  }, fail);
+}
+
+$("answer").onclick = async () => {
+  const c = call;
+  $("answer").hidden = true; $("state").textContent = "Connecting…";
+  try {
+    await connect(c);
+    await c.pc.setRemoteDescription({type: "offer", sdp: c.offer});
+    await c.pc.setLocalDescription(await c.pc.createAnswer());
+    await gathered(c.pc);
+    if (c === call) await updateDoc(c.ref, {answer: c.pc.localDescription.sdp});
+  } catch (e) { callFailed(c, e); }
+};
+$("hang").onclick = () => endCall();
+
+$("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
+$("send").onsubmit = e => {
+  e.preventDefault();
+  if (rec) return rec.stop();
+  const text = $("text").value.trim();
+  if (!text) return record().catch(() => alert("Allow microphone access to send voice notes."));
+  send({text});
+  $("text").value = ""; $("go").textContent = "🎤";
+};
+[...nav.children].forEach(b => b.onclick = () => home(b.textContent));
+$("back").onclick = () => home();
+$("out").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
