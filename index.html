@@ -27,6 +27,7 @@ small{font-size:11px;opacity:.7}
 .msg{max-width:82%;align-self:flex-start;background:#fff;border-radius:12px 12px 12px 3px;padding:7px 10px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 1px 1px #0d1b3d22}
 .msg.me{align-self:flex-end;background:#0b5cff;color:#fff;border-radius:12px 12px 3px 12px}
 .msg small{display:block;text-align:right}
+.msg img{display:block;max-width:100%;border-radius:8px}
 audio{display:block;width:230px;max-width:100%}
 .note{margin:auto;padding:30px;text-align:center;color:#66718f}
 form{display:flex;gap:8px}
@@ -92,6 +93,8 @@ main>.act{margin:10px 14px;flex:none}
 </form>
 <main id="list" hidden></main>
 <form id="send" hidden>
+  <button type="button" id="cam" aria-label="Send photo">📷</button>
+  <input id="pic" type="file" accept="image/*" hidden>
   <input id="text" placeholder="Message" autocomplete="off" maxlength="2000">
   <button id="go">🎤</button>
 </form>
@@ -100,7 +103,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
   reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -149,7 +152,25 @@ $("forgot").onclick = async () => {
   } catch (x) { $("err").textContent = "Could not send: " + x.code; }
 };
 
+let view = 0, invited = new URLSearchParams(location.search).get("add");
+const contactsOf = uid => collection(db, "users", uid, "contacts");
+
+function addContact(other) {
+  const me = auth.currentUser.uid;
+  for (const [a, b] of [[me, other], [other, me]])
+    setDoc(doc(db, "users", a, "contacts", b), {at: serverTimestamp()}, {merge: true}).catch(() => {});
+}
+
+async function invite() {
+  const url = location.origin + location.pathname + "?add=" + auth.currentUser.uid;
+  try {
+    if (navigator.share) await navigator.share({title: "Oya", text: "Chat with me on Oya", url});
+    else { await navigator.clipboard.writeText(url); alert("Invite link copied."); }
+  } catch (e) {}
+}
+
 function clear() {
+  view++;
   stops.forEach(s => s()); stops = [];
   if (rec) { rec.cancelled = true; rec.stop(); }
   list.replaceChildren();
@@ -168,6 +189,11 @@ onAuthStateChanged(auth, user => {
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
+    if (invited && invited !== user.uid) {
+      const id = invited; invited = null;
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "users", id)).then(d => d.data()?.name && openChat(id, d.data().name)).catch(fail);
+    }
   }
   else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = true; $("title").textContent = "Oya"; }
 });
@@ -187,11 +213,16 @@ function home(tab = "Chats") {
   if (tab !== "Chats") return el("p", "note", tab === "Calls" ? "To call someone, open their chat and tap 📞." : tab + " is coming next.");
   let rowStops = [];
   stops.push(() => rowStops.forEach(s => s()));
-  stops.push(onSnapshot(collection(db, "users"), snap => {
+  stops.push(onSnapshot(contactsOf(auth.currentUser.uid), async snap => {
+    const v = view;
+    const people = await Promise.all(snap.docs.map(c => getDoc(doc(db, "users", c.id))));
+    if (v !== view) return;
     rowStops.forEach(s => s()); rowStops = [];
     list.replaceChildren();
-    const others = snap.docs.filter(d => d.id !== auth.currentUser.uid && d.data().name);
-    if (!others.length) el("p", "note", "Invite a friend to create an account. They will appear here.");
+    const others = people.filter(d => d.id !== auth.currentUser.uid && d.data()?.name);
+    const add = el("button", "act", "+ Invite a friend");
+    add.style.order = -2000000000; add.onclick = invite;
+    if (!others.length) el("p", "note", "Send a friend your invite link. You will appear in each other's chats.");
     others.forEach(d => {
       const name = d.data().name, row = el("button", "row", "");
       el("span", "av", name[0].toUpperCase(), row);
@@ -202,7 +233,7 @@ function home(tab = "Chats") {
       rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), s => {
         const m = s.docs[0]?.data();
         if (!m) return;
-        last.textContent = m.audio ? "🎤 Voice note" : m.text;
+        last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.text;
         at.textContent = time(m);
         row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
       }, fail));
@@ -275,6 +306,7 @@ function openChat(uid, name) {
     $("menu").hidden = false;
   };
   chatId = idWith(uid);
+  addContact(uid);
   stops.push(onSnapshot(query(messages(chatId), orderBy("at")), snap => {
     list.replaceChildren();
     snap.forEach(d => {
@@ -282,6 +314,9 @@ function openChat(uid, name) {
       const b = el("div", m.from === auth.currentUser.uid ? "msg me" : "msg", "");
       if (m.audio?.startsWith("data:audio/")) {
         const a = el("audio", "", "", b); a.controls = true; a.src = m.audio;
+      } else if (m.photo?.startsWith("data:image/")) {
+        const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo";
+        img.onload = () => list.scrollTop = list.scrollHeight;
       } else el("span", "", m.text, b);
       el("small", "", time(m), b);
     });
@@ -427,8 +462,9 @@ $("del").onsubmit = async e => {
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $("delpass").value));
     await wipe(query(collection(db, "listings"), where("seller", "==", me)));
-    for (const u of (await getDocs(collection(db, "users"))).docs)
-      if (u.id !== me) await wipe(query(messages(idWith(u.id)), where("from", "==", me)));
+    const ids = new Set([...(await getDocs(contactsOf(me))).docs.map(d => d.id), ...blocked]);
+    for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
+    await wipe(contactsOf(me));
     await wipe(collection(db, "users", me, "blocked"));
     await setDoc(doc(db, "users", me), {deleted: true});
     await deleteUser(user);
@@ -436,6 +472,18 @@ $("del").onsubmit = async e => {
     alert("Account deleted.");
   } catch (x) { fail(x); }
   button.disabled = false;
+};
+
+$("cam").onclick = () => $("pic").click();
+$("pic").onchange = async () => {
+  const file = $("pic").files[0], id = chatId;
+  $("pic").value = "";
+  if (!file) return;
+  try {
+    const photo = await shrink(file);
+    if (photo.length > 900000) return alert("That photo is too large.");
+    send({photo}, id);
+  } catch (e) { alert("Could not open that photo."); }
 };
 
 $("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
