@@ -12,7 +12,7 @@ header{background:#0b5cff;color:#fff;padding:12px 14px;display:flex;gap:10px;ali
 header b{font-size:21px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 header button{background:none;border:0;color:#fff;font:inherit}
 nav{display:flex;background:#0b5cff}
-nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#cfe0ff;font:600 15px system-ui;padding:11px}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#cfe0ff;font:600 14px system-ui;padding:11px 2px}
 nav .on{color:#fff;border-color:#fff}
 main{flex:1;overflow:auto;display:flex;flex-direction:column}
 main.chat{background:#e8f0ff;padding:10px;gap:5px}
@@ -39,6 +39,9 @@ form button{background:#0b5cff;color:#fff;border-color:#0b5cff}
 .item div{overflow-wrap:anywhere}
 .act{font:inherit;padding:9px 14px;border-radius:24px;border:0;background:#0b5cff;color:#fff;margin-top:8px}
 main>.act{margin:10px 14px;flex:none}
+#call{position:fixed;inset:0;z-index:5;background:#0b5cff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:20px}
+#call button{font:inherit;padding:14px 36px;border-radius:30px;border:0;background:#fff;color:#0b5cff}
+#call #hang{background:#d92d20;color:#fff}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -46,9 +49,15 @@ main>.act{margin:10px 14px;flex:none}
 <header>
   <button id="back" aria-label="Back" hidden>←</button>
   <b id="title">Oya</b>
+  <button id="callbtn" aria-label="Voice call" hidden>📞</button>
   <button id="out" hidden>Sign out</button>
 </header>
-<nav hidden><button class="on">Chats</button><button>Market</button><button>Status</button><button>Calls</button></nav>
+<nav hidden><button class="on">Chats</button><button>Market</button><button>Gigs</button><button>Status</button><button>Calls</button></nav>
+<div id="call" hidden>
+  <b id="who"></b><p id="state" aria-live="polite"></p>
+  <audio id="remote" autoplay></audio>
+  <button id="answer">Answer</button><button id="hang">End call</button>
+</div>
 <form id="auth">
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
   <input id="email" type="email" placeholder="Email" required>
@@ -62,7 +71,7 @@ main>.act{margin:10px 14px;flex:none}
   <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
   <input id="where" placeholder="City and country" required maxlength="60">
   <input id="photo" type="file" accept="image/*">
-  <button>Post item</button>
+  <button>Post</button>
 </form>
 <main id="list" hidden></main>
 <form id="send" hidden>
@@ -73,7 +82,7 @@ main>.act{margin:10px 14px;flex:none}
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -122,18 +131,20 @@ function clear() {
 
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
+  stopRinging?.(); stopRinging = null; endCall();
+  if (user) listenForCalls(user);
   list.hidden = $("out").hidden = !user;
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
   }
-  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = true; $("title").textContent = "Oya"; }
+  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = true; $("title").textContent = "Oya"; }
 });
 
 function screen(title, inChat) {
   clear();
   $("title").textContent = title;
-  $("send").hidden = $("back").hidden = !inChat;
+  $("send").hidden = $("back").hidden = $("callbtn").hidden = !inChat;
   nav.hidden = $("out").hidden = inChat;
   list.className = inChat ? "chat" : "";
 }
@@ -141,8 +152,8 @@ function screen(title, inChat) {
 function home(tab = "Chats") {
   screen("Oya", false);
   [...nav.children].forEach(b => b.className = b.textContent === tab ? "on" : "");
-  if (tab === "Market") return market();
-  if (tab !== "Chats") return el("p", "note", tab + " is coming next.");
+  if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
+  if (tab !== "Chats") return el("p", "note", tab === "Calls" ? "To call someone, open their chat and tap 📞." : tab + " is coming next.");
   let rowStops = [];
   stops.push(() => rowStops.forEach(s => s()));
   stops.push(onSnapshot(collection(db, "users"), snap => {
@@ -168,19 +179,25 @@ function home(tab = "Chats") {
   }, fail));
 }
 
-function market() {
-  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(30)), snap => {
+function market(gigs) {
+  $("sell").reset();
+  $("sell").dataset.kind = gigs ? "gig" : "item";
+  $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
+  $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
+  $("photo").hidden = gigs;
+  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => {
     list.replaceChildren();
-    el("button", "act", "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
-    if (snap.empty) el("p", "note", "Nothing for sale yet. Post the first item.");
-    snap.forEach(d => {
+    el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
+    const posts = snap.docs.filter(d => (d.data().kind === "gig") === gigs);
+    if (!posts.length) el("p", "note", gigs ? "No jobs yet. Post the first one." : "Nothing for sale yet. Post the first item.");
+    posts.forEach(d => {
       const m = d.data(), box = el("div", "item", "");
       if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
       el("div", "", m.what, box);
       el("b", "", m.price, box);
       el("div", "", m.where + " · " + m.name, box);
       const mine = m.seller === auth.currentUser.uid;
-      el("button", "act", mine ? "Remove" : "Message seller", box).onclick = () =>
+      el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
         mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
     });
   }, fail));
@@ -197,10 +214,11 @@ async function shrink(file) {
 
 $("sell").onsubmit = async e => {
   e.preventDefault();
-  const button = e.submitter, file = $("photo").files[0];
+  const button = e.submitter, kind = $("sell").dataset.kind, file = kind === "item" && $("photo").files[0];
   button.disabled = true;
   try {
     await addDoc(collection(db, "listings"), {
+      kind,
       what: $("what").value.trim(), price: $("price").value.trim(), where: $("where").value.trim(),
       photo: file ? await shrink(file) : "",
       seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()
@@ -212,6 +230,7 @@ $("sell").onsubmit = async e => {
 
 function openChat(uid, name) {
   screen(name, true);
+  $("callbtn").onclick = () => startCall(uid, name);
   chatId = idWith(uid);
   stops.push(onSnapshot(query(messages(chatId), orderBy("at")), snap => {
     list.replaceChildren();
@@ -248,6 +267,100 @@ async function record() {
   r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
   $("go").textContent = "⏹"; $("text").placeholder = "Recording… tap ⏹ to send";
 }
+
+let call = null, stopRinging = null;
+
+function showCall(name, state, incoming) {
+  $("who").textContent = name; $("state").textContent = state;
+  $("answer").hidden = !incoming; $("call").hidden = false;
+}
+
+function endCall(remove = true) {
+  const c = call;
+  if (!c) return;
+  call = null;
+  c.stop?.(); clearTimeout(c.timer);
+  c.mic?.getTracks().forEach(t => t.stop()); c.pc?.close();
+  if (remove && c.ref) deleteDoc(c.ref).catch(() => {});
+  $("remote").srcObject = null; $("call").hidden = true;
+}
+
+async function connect(c) {
+  const mic = await navigator.mediaDevices.getUserMedia({audio: true});
+  if (c !== call) { mic.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
+  c.mic = mic;
+  c.pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+  mic.getTracks().forEach(t => c.pc.addTrack(t, mic));
+  c.pc.ontrack = e => { $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {}); };
+  c.pc.onconnectionstatechange = () => {
+    if (c.pc.connectionState === "connected") { clearTimeout(c.timer); $("state").textContent = "Connected"; }
+    if (c.pc.connectionState === "failed") $("state").textContent = "Could not connect. Try Wi-Fi.";
+  };
+}
+
+const gathered = pc => new Promise(done => {
+  if (pc.iceGatheringState === "complete") return done();
+  pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && done());
+  setTimeout(done, 3000);
+});
+
+function callFailed(c, e) {
+  if (c !== call) return;
+  endCall();
+  alert("Call failed: " + (e.code || e.message));
+}
+
+async function startCall(uid, name) {
+  if (call) return;
+  const c = call = {};
+  showCall(name, "Calling…", false);
+  try {
+    await connect(c);
+    await c.pc.setLocalDescription(await c.pc.createOffer());
+    await gathered(c.pc);
+    if (c !== call) return;
+    c.ref = doc(collection(db, "calls"));
+    await setDoc(c.ref, {from: auth.currentUser.uid, to: uid, name: auth.currentUser.displayName || "Oya user",
+      offer: c.pc.localDescription.sdp, at: serverTimestamp()});
+    if (c !== call) return;
+    c.timer = setTimeout(() => c === call && endCall(), 45000);
+    c.stop = onSnapshot(c.ref, snap => {
+      if (c !== call) return;
+      if (!snap.exists()) return endCall(false);
+      const sdp = snap.data().answer;
+      if (sdp && !c.answered) {
+        c.answered = true; $("state").textContent = "Connecting…";
+        c.pc.setRemoteDescription({type: "answer", sdp}).catch(e => callFailed(c, e));
+      }
+    }, e => callFailed(c, e));
+  } catch (e) { callFailed(c, e); }
+}
+
+function listenForCalls(user) {
+  stopRinging = onSnapshot(query(collection(db, "calls"), where("to", "==", user.uid)), snap => {
+    snap.docChanges().forEach(({type, doc: d}) => {
+      const m = d.data();
+      if (type === "removed" && call?.ref?.id === d.id) endCall(false);
+      if (type === "added" && !call && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
+        call = {ref: d.ref, offer: m.offer};
+        showCall(m.name, "Incoming voice call", true);
+      }
+    });
+  }, fail);
+}
+
+$("answer").onclick = async () => {
+  const c = call;
+  $("answer").hidden = true; $("state").textContent = "Connecting…";
+  try {
+    await connect(c);
+    await c.pc.setRemoteDescription({type: "offer", sdp: c.offer});
+    await c.pc.setLocalDescription(await c.pc.createAnswer());
+    await gathered(c.pc);
+    if (c === call) await updateDoc(c.ref, {answer: c.pc.localDescription.sdp});
+  } catch (e) { callFailed(c, e); }
+};
+$("hang").onclick = () => endCall();
 
 $("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
 $("send").onsubmit = e => {
