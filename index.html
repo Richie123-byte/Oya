@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2f6bff">
 <title>Oya</title>
+<meta name="description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:title" content="Oya: chat, call and trade">
+<meta property="og:description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:url" content="https://richie123-byte.github.io/Oya/">
+<meta property="og:image" content="https://richie123-byte.github.io/Oya/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
@@ -156,10 +162,16 @@ select{font:inherit;padding:12px;border-radius:14px}
 #call.video #callav{display:none}
 .sub{display:block;font:400 12px system-ui;opacity:.85}
 .av.on{box-shadow:0 0 0 3px #22c55e;margin:0 2px}
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;font-size:64px;font-weight:800;color:#fff;background:linear-gradient(#2f6bff,#0a1233);animation:gone 0s 6s forwards}
+@keyframes gone{to{visibility:hidden}}
+.todo{display:flex;flex-direction:column;gap:6px;margin:0 12px 8px;padding:14px;border:1px solid #8aa2d044;border-radius:18px;flex:none}
+.todo button{font:inherit;text-align:left;background:none;border:0;color:#2f6bff;padding:7px 0}
+.todo .done{color:#8a93ad}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="splash">Oya</div>
 <header>
   <button id="back" aria-label="Back" hidden>←</button>
   <b id="title">Oya</b>
@@ -296,6 +308,8 @@ $("auth").onsubmit = async e => {
       const {user} = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(user, {displayName: name});
       await setDoc(doc(db, "users", user.uid), {name});
+      newUser = true;
+      if ($("welcome").hidden) setUpProfile();
     } else await signInWithEmailAndPassword(auth, email, pass);
   } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
 };
@@ -338,6 +352,7 @@ function clear() {
 
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
+  $("splash").hidden = true;
   stopRinging?.(); stopRinging = null; endCall();
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
   stopPrefs?.(); stopPrefs = null; prefs = {};
@@ -593,7 +608,7 @@ $("find").oninput = search;
 $("prof").onclick = async () => {
   const c = await card(auth.currentUser.uid);
   $("myav").hidden = !c.photo; if (c.photo) $("myav").src = c.photo;
-  $("pname").value = prefs.name ?? ""; $("pabout").value = c.about ?? "";
+  $("pname").value = prefs.name ?? auth.currentUser.displayName ?? ""; $("pabout").value = c.about ?? "";
   $("profile").hidden = false;
 };
 $("pclose").onclick = () => $("profile").hidden = true;
@@ -712,6 +727,17 @@ async function dash() {
     const hero = el("div", "hero", "");
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
+    const mine = await card(me);
+    if (v !== view) return;
+    let shared = people[0].vibes.length > 0;
+    try { if (shared) localStorage.setItem("vibed-" + me, "1"); else shared = !!localStorage.getItem("vibed-" + me); } catch (e) {}
+    const tasks = [["Add a profile photo", !!mine.photo, () => $("prof").onclick()], ["Invite a friend", contacts.length > 0, invite], ["Share your first vibe", shared, composer]];
+    const done = tasks.filter(t => t[1]).length;
+    if (done < tasks.length) {
+      const box = el("div", "todo", "");
+      el("b", "", `Getting started · ${done}/${tasks.length}`, box);
+      tasks.forEach(([label, ok, go]) => { const b = el("button", ok ? "done" : "", (ok ? "✓ " : "○ ") + label, box); b.disabled = ok; b.onclick = go; });
+    }
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
       const b = el("button", "story", "", stories);
@@ -1079,8 +1105,11 @@ function seenText(c) {
   return `last seen ${day} ${at.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`;
 }
 
+let newUser = false;
+function setUpProfile() { newUser = false; $("prof").onclick(); }
+
 $("mno").onclick = () => $("msgmenu").hidden = true;
-$("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
+$("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
 $("bell").onclick = async () => {
   screen("Activity", false);
