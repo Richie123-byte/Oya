@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -167,6 +167,25 @@ select{font:inherit;padding:12px;border-radius:14px}
 .todo{display:flex;flex-direction:column;gap:6px;margin:0 12px 8px;padding:14px;border:1px solid #8aa2d044;border-radius:18px;flex:none}
 .todo button{font:inherit;text-align:left;background:none;border:0;color:#2f6bff;padding:7px 0}
 .todo .done{color:#8a93ad}
+main.chat[data-wall="0"]{background-image:radial-gradient(#2f6bff2e 1.5px,transparent 1.5px);background-size:18px 18px}
+main.chat[data-wall="1"]{background-image:repeating-linear-gradient(45deg,#2f6bff12 0 2px,transparent 2px 16px)}
+main.chat[data-wall="2"]{background-image:linear-gradient(160deg,#2f6bff33,transparent 45%,#1b3fae40)}
+.quote{border-left:3px solid #7aa7ff;background:#8aa2d02e;border-radius:8px;padding:5px 9px;margin-bottom:5px;font-size:13px}
+.voice{display:flex;align-items:center;gap:9px;font-size:12px}
+.voice button{width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#1b3fae;flex:none;box-shadow:0 1px 4px #0a123333}
+.wave{display:flex;align-items:center;gap:2px}
+.wave i{width:3px;border-radius:3px;background:currentColor;opacity:.35}
+.wave .played{opacity:1}
+#send{align-items:center;border-top:1px solid #8aa2d033}
+#send input#text{border-radius:26px;padding:13px 18px}
+#send button{width:46px;height:46px;padding:0;border-radius:50%;flex:none;display:grid;place-items:center}
+#replybar{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-left:4px solid #2f6bff;background:#8aa2d022;font-size:13px}
+#replytext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#replybar button{background:none;border:0;color:inherit;font:inherit}
+header b.peer{display:flex;align-items:center;gap:10px;font-size:17px;cursor:pointer}
+header .av{width:40px;height:40px;font-size:16px}
+#fphoto{width:220px;height:220px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
+#friend h2,#friend p{text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -189,7 +208,7 @@ select{font:inherit;padding:12px;border-radius:14px}
   <button id="answer">Answer</button><button id="hang">End call</button>
 </div>
 <div id="menu" class="sheet" hidden>
-  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="closemenu">Cancel</button>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
 </div>
 <form id="del" class="sheet" hidden>
   <p>This permanently deletes your account, your posts and messages you sent.</p>
@@ -224,7 +243,7 @@ select{font:inherit;padding:12px;border-radius:14px}
   <button type="button" id="pvdel">Delete account</button>
 </form>
 <div id="msgmenu" class="sheet" hidden>
-  <div id="reacts"></div><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
+  <div id="reacts"></div><button id="mreply">Reply</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
 </div>
 <div id="welcome" class="sheet" hidden>
   <h2>Welcome to Oya</h2>
@@ -233,6 +252,9 @@ select{font:inherit;padding:12px;border-radius:14px}
   <p>🔒 Set who sees your details under your profile.</p>
   <p>⚠️ Never pay for something you haven't seen.</p>
   <button id="go2">Get started</button>
+</div>
+<div id="friend" class="sheet" hidden>
+  <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><button id="fclose">Back</button>
 </div>
 <form id="auth">
   <h1>Oya</h1><p>Chat, call and trade with your people.</p>
@@ -259,6 +281,7 @@ select{font:inherit;padding:12px;border-radius:14px}
   <button>Post vibes</button>
 </form>
 <main id="list" hidden></main>
+<div id="replybar" hidden><span id="replytext"></span><button id="replyx" aria-label="Cancel reply">✕</button></div>
 <form id="send" hidden>
   <button type="button" id="cam" aria-label="Send photo">📷</button>
   <input id="pic" type="file" accept="image/*" hidden>
@@ -342,6 +365,9 @@ async function invite() {
 
 function clear() {
   view++;
+  replyTo = null; $("replybar").hidden = $("friend").hidden = true;
+  $("title").onclick = null; $("title").className = "";
+  Object.values(players).forEach(p => p.pause());
   $("msgmenu").hidden = true;
   closeViewer();
   stops.forEach(s => s()); stops = [];
@@ -643,9 +669,26 @@ function openChat(uid, name) {
   addContact(uid);
   let presence = {}, isTyping = false;
   const header = () => {
-    $("title").textContent = name;
+    $("title").textContent = "";
+    const face = el("span", "av", name[0].toUpperCase(), $("title"));
+    if (presence.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = presence.photo; }
+    const label = el("span", "", name, $("title"));
     const sub = isTyping ? "typing…" : prefs.hideSeen ? "" : seenText(presence);
-    if (sub) el("small", "sub", sub, $("title"));
+    if (sub) el("small", "sub", sub, label);
+  };
+  $("title").className = "peer";
+  $("title").onclick = () => {
+    $("fphoto").hidden = !presence.photo?.startsWith("data:image/");
+    if (!$("fphoto").hidden) $("fphoto").src = presence.photo;
+    $("fname").textContent = name; $("fabout").textContent = presence.about || "Using Oya";
+    $("friend").hidden = false;
+  };
+  const wall = () => { try { return Number(localStorage.getItem("wall")) || 0; } catch (e) { return 0; } };
+  list.dataset.wall = wall();
+  $("wallbtn").onclick = () => {
+    const next = (wall() + 1) % 4;
+    try { localStorage.setItem("wall", next); } catch (e) {}
+    list.dataset.wall = next; $("menu").hidden = true;
   };
   stops.push(onSnapshot(cardRef(uid), d => { presence = d.data() ?? {}; header(); }, () => {}));
   const tick = setInterval(header, 30000);
@@ -661,7 +704,11 @@ function openChat(uid, name) {
       const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
       if (label !== day) el("div", "day", day = label);
       const b = el("div", mine ? "msg me" : "msg", "");
-      if (m.audio?.startsWith("data:audio/")) { const a = el("audio", "", "", b); a.controls = true; a.src = m.audio; }
+      if (m.reply) {
+        const quote = el("div", "quote", "", b);
+        el("b", "", m.reply.from === me ? "You" : name, quote); el("div", "", m.reply.text, quote);
+      }
+      if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
       else el("span", "", m.text, b);
       const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
@@ -669,7 +716,12 @@ function openChat(uid, name) {
       const reacts = Object.values(m.react ?? {}).filter(Boolean);
       if (reacts.length) el("span", "react", reacts.join(""), b);
       b.onclick = e => {
-        if (e.target.tagName === "AUDIO") return;
+        $("mreply").onclick = () => {
+          $("msgmenu").hidden = true;
+          replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : "📷 Photo")).slice(0, 120)};
+          $("replytext").textContent = "Replying: " + replyTo.text;
+          $("replybar").hidden = false; $("text").focus();
+        };
         $("reacts").replaceChildren();
         for (const r of ["❤️", "👍", "😂", "🔥", "🙏"]) el("button", "", r, $("reacts")).onclick = () => {
           $("msgmenu").hidden = true;
@@ -777,8 +829,36 @@ $("text").addEventListener("input", () => {
   setDoc(metaRef(chatId, auth.currentUser.uid), {typing: serverTimestamp()}, {merge: true}).catch(() => {});
 });
 
-const send = (data, id = chatId) =>
-  addDoc(messages(id), {...data, from: auth.currentUser.uid, at: serverTimestamp()}).catch(fail);
+const players = {};
+let replyTo = null;
+function send(data, id = chatId) {
+  const reply = id === chatId && replyTo ? {reply: replyTo} : {};
+  replyTo = null; $("replybar").hidden = true;
+  return addDoc(messages(id), {...data, ...reply, from: auth.currentUser.uid, at: serverTimestamp()}).catch(fail);
+}
+$("replyx").onclick = () => { replyTo = null; $("replybar").hidden = true; };
+$("fclose").onclick = () => $("friend").hidden = true;
+
+function voice(bubble, id, m) {
+  const a = players[id] ??= new Audio(m.audio);
+  const box = el("div", "voice", "", bubble), button = el("button", "", "▶", box), wave = el("span", "wave", "", box);
+  for (let i = 0; i < 24; i++) el("i", "", "", wave).style.height = 6 + (id.charCodeAt(i % id.length) * (i + 3)) % 18 + "px";
+  const length = el("span", "", m.secs ? span(m.secs) : "", box);
+  const paint = () => {
+    const total = m.secs || (isFinite(a.duration) ? a.duration : 0), part = total ? a.currentTime / total : 0;
+    button.textContent = a.paused ? "▶" : "❚❚";
+    [...wave.children].forEach((bar, i) => bar.classList.toggle("played", i / 24 < part));
+    length.textContent = !a.paused ? span(a.currentTime) : m.secs ? span(m.secs) : "";
+  };
+  a.ontimeupdate = a.onplay = a.onpause = a.onended = paint;
+  paint();
+  button.onclick = e => {
+    e.stopPropagation();
+    if (!a.paused) return a.pause();
+    Object.values(players).forEach(p => p.pause());
+    a.play().catch(() => alert("This voice note can't play on this phone."));
+  };
+}
 
 async function record() {
   const id = chatId;
@@ -791,10 +871,10 @@ async function record() {
     rec = null; setGo("mic"); $("text").placeholder = "Message";
     if (r.cancelled) return;
     const file = new FileReader();
-    file.onload = () => file.result.length < 900000 ? send({audio: file.result}, id) : alert("Voice note too long.");
+    file.onload = () => file.result.length < 900000 ? send({audio: file.result, secs: Math.max(1, Math.round((Date.now() - r.started) / 1000))}, id) : alert("Voice note too long.");
     file.readAsDataURL(new Blob(parts, {type: r.mimeType || "audio/webm"}));
   };
-  r.start(); rec = r;
+  r.start(); r.started = Date.now(); rec = r;
   r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
   setGo("stop"); $("text").placeholder = "Recording… tap stop to send";
 }
