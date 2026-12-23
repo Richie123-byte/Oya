@@ -111,7 +111,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#0b5cff;padding:7px 16px}
@@ -123,6 +123,8 @@ nav .badge{position:absolute;top:4px;right:6px}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 @media (min-width:760px){body{max-width:720px;margin:auto;border-inline:1px solid #8aa2d044}main>.act{right:calc(50% - 344px)}}
+#bell.new{background:#dbe7ff;border-radius:50%}
+.msg.me{cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -133,6 +135,7 @@ nav .badge{position:absolute;top:4px;right:6px}
   <button id="vidbtn" aria-label="Video call" hidden>📹</button>
   <button id="callbtn" aria-label="Voice call" hidden>📞</button>
   <button id="more" aria-label="Report or block" hidden>⋮</button>
+  <button id="bell" aria-label="Activity" hidden></button>
   <button id="prof" aria-label="My profile" hidden>👤</button>
   
 </header>
@@ -155,7 +158,7 @@ nav .badge{position:absolute;top:4px;right:6px}
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
-  <button>Save</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -175,6 +178,17 @@ nav .badge{position:absolute;top:4px;right:6px}
   <button>Save</button><button type="button" id="pvclose">Cancel</button>
   <button type="button" id="pvdel">Delete account</button>
 </form>
+<div id="msgmenu" class="sheet" hidden>
+  <button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
+</div>
+<div id="welcome" class="sheet" hidden>
+  <h2>Welcome to Oya</h2>
+  <p>💬 Tap <b>Invite a friend</b> to start chatting.</p>
+  <p>🛍️ Sell items or post jobs in <b>Market</b> and <b>Gigs</b>.</p>
+  <p>🔒 Set who sees your details under your profile.</p>
+  <p>⚠️ Never pay for something you haven't seen.</p>
+  <button id="go2">Get started</button>
+</div>
 <form id="auth">
   <h1>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
@@ -210,7 +224,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
   reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -280,6 +294,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("msgmenu").hidden = true;
   closeViewer();
   stops.forEach(s => s()); stops = [];
   if (rec) { rec.cancelled = true; rec.stop(); }
@@ -297,6 +312,9 @@ onAuthStateChanged(auth, user => {
   if (user) {
     listenForCalls(user);
     watchUnread(user.uid);
+    try { $("welcome").hidden = !!localStorage.getItem("welcomed"); } catch (e) {}
+    $("admin").hidden = true;
+    getDoc(doc(db, "admins", user.uid)).then(d => $("admin").hidden = !d.exists()).catch(() => {});
     stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
       prefs = d.data() ?? {};
       if (prefs.photo || prefs.about) saveCard({photo: prefs.photo ?? "", about: prefs.about ?? ""}).catch(fail);
@@ -313,14 +331,14 @@ onAuthStateChanged(auth, user => {
       getDoc(doc(db, "users", id)).then(d => d.data()?.name && openChat(id, d.data().name)).catch(fail);
     }
   }
-  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = $("prof").hidden = true; $("title").textContent = "Oya"; }
+  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = $("prof").hidden = $("bell").hidden = $("welcome").hidden = true; $("title").textContent = "Oya"; }
 });
 
 function screen(title, inChat) {
   clear();
   $("title").textContent = title;
   $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = !inChat;
-  nav.hidden = $("out").hidden = $("prof").hidden = inChat;
+  nav.hidden = $("out").hidden = $("prof").hidden = $("bell").hidden = inChat;
   list.className = inChat ? "chat" : "";
 }
 
@@ -580,7 +598,18 @@ function openChat(uid, name) {
         const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo";
         img.onload = () => list.scrollTop = list.scrollHeight;
       } else el("span", "", m.text, b);
-      el("small", "", time(m), b);
+      el("small", "", (m.edited ? "edited · " : "") + time(m), b);
+      if (m.from === auth.currentUser.uid) b.onclick = e => {
+        if (e.target.tagName === "AUDIO") return;
+        $("medit").hidden = !m.text;
+        $("medit").onclick = () => {
+          $("msgmenu").hidden = true;
+          const text = prompt("Edit message", m.text)?.trim().slice(0, 2000);
+          if (text && text !== m.text) updateDoc(d.ref, {text, edited: true}).catch(fail);
+        };
+        $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
+        $("msgmenu").hidden = false;
+      };
     });
     list.scrollTop = list.scrollHeight;
     const newest = snap.docs.at(-1)?.data();
@@ -652,6 +681,7 @@ const gathered = pc => new Promise(done => {
 function callFailed(c, e) {
   if (c !== call) return;
   endCall();
+  if (e.name === "NotAllowedError") return alert("Allow the microphone (and camera for video) in your browser's site settings, then try again.");
   alert("Call failed: " + (e.code || e.message));
 }
 
@@ -805,6 +835,7 @@ setTheme(savedTheme);
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 const ICONS = {
+  bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4",
   back: "M19 12H5M11 6l-6 6 6 6", more: "M12 5h.01M12 12h.01M12 19h.01",
   prof: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0", callbtn: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
   vidbtn: "M3 6h12v12H3ZM15 10l6-3v10l-6-3", cam: "M4 7h4l2-3h4l2 3h4v13H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
@@ -812,7 +843,7 @@ const ICONS = {
 };
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
 function setGo(k) { $("go").innerHTML = svg(k); }
-for (const id of ["back", "more", "prof", "callbtn", "vidbtn", "cam"]) $(id).innerHTML = svg(id);
+for (const id of ["back", "more", "bell", "prof", "callbtn", "vidbtn", "cam"]) $(id).innerHTML = svg(id);
 setGo("mic");
 
 const logRef = (uid, id) => doc(db, "users", uid, "history", id);
@@ -873,6 +904,7 @@ function showBadges() {
   const tab = nav.querySelector('[data-t="Chats"]');
   const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
   const total = Object.values(unread).reduce((a, b) => a + b, 0);
+  $("bell").classList.toggle("new", total > 0);
   mark.textContent = label(total); mark.hidden = !total;
   list.querySelectorAll(".row[data-uid]").forEach(row => {
     const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
@@ -897,6 +929,49 @@ function watchUnread(me) {
     }, () => {});
   }), fail);
 }
+
+$("mno").onclick = () => $("msgmenu").hidden = true;
+$("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
+
+$("bell").onclick = async () => {
+  screen("Activity", false);
+  const v = view, me = auth.currentUser.uid;
+  try {
+    const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(30)))).docs
+      .map(d => d.data()).filter(m => !m.out && !m.answered);
+    const chats = await Promise.all(Object.entries(unread).filter(([, n]) => n)
+      .map(async ([id, n]) => ({id, n, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"})));
+    if (v !== view) return;
+    chats.forEach(c => el("button", "row", `💬 ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name));
+    calls.forEach(m => el("button", "row", `📞 Missed call from ${m.name} · ${time(m)}`).onclick = () => home("Calls"));
+    if (!chats.length && !calls.length) el("p", "note", "You're all caught up.");
+  } catch (e) { fail(e); }
+};
+
+$("admin").onclick = async () => {
+  screen("Admin", false);
+  const v = view, count = async n => (await getCountFromServer(collection(db, n))).data().count;
+  const newest = (n, max) => getDocs(query(collection(db, n), orderBy("at", "desc"), limit(max)));
+  try {
+    const [users, total, reports, posts] = await Promise.all([count("users"), count("listings"), newest("reports", 20), newest("listings", 30)]);
+    if (v !== view) return;
+    el("p", "note", `${users} accounts · ${total} posts · ${reports.size} recent reports`);
+    const act = (label, box, job) => el("button", "chip", label, box).onclick = () => job().then(() => $("admin").onclick()).catch(fail);
+    reports.forEach(d => {
+      const r = d.data(), box = el("div", "item", "");
+      el("b", "", "Report: " + r.reason, box);
+      el("div", "", "About user " + r.about, box);
+      if (r.item) act("Remove post", box, () => deleteDoc(doc(db, "listings", r.item)));
+      act("Dismiss", box, () => deleteDoc(d.ref));
+    });
+    posts.forEach(d => {
+      const m = d.data(), box = el("div", "item", ""), on = (m.featuredUntil?.toMillis() ?? 0) > Date.now();
+      el("div", "", `${on ? "⭐ " : ""}${m.what ?? m.text} · ${m.name}`, box);
+      act(on ? "Unfeature" : "Feature 7 days", box, () => updateDoc(d.ref, {featuredUntil: new Date(Date.now() + (on ? 0 : 604800000))}));
+      act("Remove", box, () => deleteDoc(d.ref));
+    });
+  } catch (e) { fail(e); }
+};
 
 $("text").oninput = () => setGo($("text").value.trim() ? "send" : "mic");
 $("send").onsubmit = e => {
