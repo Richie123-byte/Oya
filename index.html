@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#newgroup,#qr,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -186,6 +186,11 @@ header b.peer{display:flex;align-items:center;gap:10px;font-size:17px;cursor:poi
 header .av{width:40px;height:40px;font-size:16px}
 #fphoto{width:220px;height:220px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 #friend h2,#friend p{text-align:center}
+#targets,#gpeople{display:flex;flex-direction:column;gap:8px}
+.pickrow{padding:8px 0}
+#qrbox{align-self:center;background:#fff;padding:14px;border-radius:16px;min-height:248px;min-width:248px}
+.fwd{font-size:11px;font-style:italic;opacity:.75}
+.who3{display:block;font-size:12px;color:#2f6bff}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -243,7 +248,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <button type="button" id="pvdel">Delete account</button>
 </form>
 <div id="msgmenu" class="sheet" hidden>
-  <div id="reacts"></div><button id="mreply">Reply</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
+  <div id="reacts"></div><button id="mreply">Reply</button><button id="mfwd">Forward</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
 </div>
 <div id="welcome" class="sheet" hidden>
   <h2>Welcome to Oya</h2>
@@ -256,6 +261,12 @@ header .av{width:40px;height:40px;font-size:16px}
 <div id="friend" class="sheet" hidden>
   <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><button id="fclose">Back</button>
 </div>
+<form id="newgroup" class="sheet" hidden>
+  <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
+  <button>Create group</button><button type="button" id="gclose">Cancel</button>
+</form>
+<div id="pick" class="sheet" hidden><b>Forward to</b><div id="targets"></div><button id="pclose2">Cancel</button></div>
+<div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
 <form id="auth">
   <h1>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
@@ -293,7 +304,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
   reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -310,7 +321,7 @@ const list = $("list"), nav = document.querySelector("nav");
 let stops = [], chatId, rec;
 const fail = e => alert({"permission-denied": "You don't have permission to do that.", unavailable: "You're offline. Check your connection and try again.",
   "resource-exhausted": "Oya is very busy today. Please try again later."}[e.code] ?? "Something went wrong: " + (e.code || e.message));
-const messages = id => collection(db, "chats", id, "messages");
+const messages = id => id?.startsWith("g:") ? collection(db, "groups", id.slice(2), "messages") : collection(db, "chats", id, "messages");
 const idWith = uid => [auth.currentUser.uid, uid].sort().join("_");
 const time = m => (m.at?.toDate() ?? new Date()).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
 function el(tag, cls, text, parent = list) {
@@ -365,6 +376,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
   replyTo = null; $("replybar").hidden = $("friend").hidden = true;
   $("title").onclick = null; $("title").className = "";
   Object.values(players).forEach(p => p.pause());
@@ -426,6 +438,7 @@ function home(tab = "Home") {
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Vibes") return statuses();
   if (tab === "Calls") return callLog();
+  if (tab === "Groups") return groups();
   if (tab === "Home") return dash();
   let rowStops = [];
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search chats";
@@ -439,6 +452,9 @@ function home(tab = "Home") {
     const others = people.filter(d => d.id !== auth.currentUser.uid && d.data()?.name);
     const add = el("button", "act", "+ Invite a friend");
     add.style.order = -2000000000; add.onclick = invite;
+    const bar = el("div", "chips", ""); bar.style.order = -2147483000;
+    el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
+    el("button", "chip", "▦ My QR code", bar).onclick = showQR;
     if (!others.length) el("p", "note", "Send a friend your invite link. You will appear in each other's chats.");
     others.forEach(d => {
       const name = d.data().name, row = el("button", "row", "");
@@ -708,6 +724,7 @@ function openChat(uid, name) {
         const quote = el("div", "quote", "", b);
         el("b", "", m.reply.from === me ? "You" : name, quote); el("div", "", m.reply.text, quote);
       }
+      if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
       if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
       else el("span", "", m.text, b);
@@ -716,6 +733,7 @@ function openChat(uid, name) {
       const reacts = Object.values(m.react ?? {}).filter(Boolean);
       if (reacts.length) el("span", "react", reacts.join(""), b);
       b.onclick = e => {
+        $("mreply").hidden = false; $("mfwd").onclick = () => forward(m);
         $("mreply").onclick = () => {
           $("msgmenu").hidden = true;
           replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : "📷 Photo")).slice(0, 120)};
@@ -824,7 +842,7 @@ async function dash() {
 }
 
 $("text").addEventListener("input", () => {
-  if (Date.now() - typedAt < 3000) return;
+  if (chatId.startsWith("g:") || Date.now() - typedAt < 3000) return;
   typedAt = Date.now();
   setDoc(metaRef(chatId, auth.currentUser.uid), {typing: serverTimestamp()}, {merge: true}).catch(() => {});
 });
@@ -1014,6 +1032,10 @@ $("del").onsubmit = async e => {
     for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
     for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
     await deleteDoc(doc(db, "users", me, "card", "info"));
+    for (const g of (await getDocs(myGroups())).docs) {
+      await wipe(query(messages("g:" + g.id), where("from", "==", me)));
+      await updateDoc(g.ref, {members: arrayRemove(me)});
+    }
     await wipe(contactsOf(me));
     await wipe(collection(db, "users", me, "history"));
     await wipe(collection(db, "users", me, "blocked"));
@@ -1197,6 +1219,109 @@ function seenText(c) {
 
 let newUser = false;
 function setUpProfile() { newUser = false; $("prof").onclick(); }
+
+const myGroups = () => query(collection(db, "groups"), where("members", "array-contains", auth.currentUser.uid));
+const nameOf = async id => (await getDoc(doc(db, "users", id))).data()?.name;
+async function people() {
+  const ids = (await getDocs(contactsOf(auth.currentUser.uid))).docs.map(d => d.id).filter(id => !blocked.has(id));
+  return (await Promise.all(ids.map(async id => ({id, name: await nameOf(id)})))).filter(p => p.name);
+}
+
+function groups() {
+  stops.push(onSnapshot(myGroups(), snap => {
+    list.replaceChildren();
+    el("button", "act", "+ New group").onclick = async () => {
+      try {
+        const all = await people();
+        $("gpeople").replaceChildren();
+        all.forEach(p => { const row = el("label", "pickrow", "", $("gpeople")), box = el("input", "", "", row); box.type = "checkbox"; box.value = p.id; row.append(" " + p.name); });
+        if (!all.length) el("p", "", "Invite a friend first.", $("gpeople"));
+        $("newgroup").hidden = false;
+      } catch (e) { fail(e); }
+    };
+    if (snap.empty) el("p", "note", "No groups yet.");
+    snap.forEach(d => {
+      const g = d.data(), row = el("button", "row", "");
+      el("span", "av", g.name[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", g.name, info); el("div", "", g.members.length + " members", info);
+      row.onclick = () => openGroup(d.id, g);
+    });
+  }, fail));
+}
+$("gclose").onclick = () => $("newgroup").hidden = true;
+$("newgroup").onsubmit = async e => {
+  e.preventDefault();
+  const me = auth.currentUser.uid, name = $("gname").value.trim();
+  const members = [me, ...[...$("gpeople").querySelectorAll("input:checked")].map(b => b.value)];
+  if (!name || members.length < 2) return alert("Name the group and choose at least one friend.");
+  try {
+    await setDoc(doc(collection(db, "groups")), {name, owner: me, members, at: serverTimestamp()});
+    $("newgroup").reset(); $("newgroup").hidden = true;
+  } catch (x) { fail(x); }
+};
+
+async function openGroup(gid, g) {
+  screen(g.name, true);
+  $("callbtn").hidden = $("vidbtn").hidden = true;
+  chatId = "g:" + gid;
+  const me = auth.currentUser.uid, v = view, id = chatId;
+  $("more").onclick = () => {
+    if (confirm("Leave this group?")) updateDoc(doc(db, "groups", gid), {members: arrayRemove(me)}).then(() => home("Groups")).catch(fail);
+  };
+  const names = Object.fromEntries(await Promise.all(g.members.map(async u => [u, await nameOf(u).catch(() => null)])));
+  if (v !== view) return;
+  stops.push(onSnapshot(query(messages(id), orderBy("at")), snap => {
+    list.replaceChildren();
+    snap.docs.filter(d => !blocked.has(d.data().from)).forEach(d => {
+      const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
+      if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
+      if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
+      if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; }
+      else el("span", "", m.text, b);
+      el("small", "", time(m), b);
+      b.onclick = () => {
+        $("reacts").replaceChildren();
+        $("mreply").hidden = $("medit").hidden = true; $("mdel").hidden = !mine;
+        $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
+        $("mfwd").onclick = () => forward(m);
+        $("msgmenu").hidden = false;
+      };
+    });
+    list.scrollTop = list.scrollHeight;
+  }, fail));
+}
+
+async function forward(m) {
+  $("msgmenu").hidden = true;
+  try {
+    const [friends, mine] = await Promise.all([people(), getDocs(myGroups())]);
+    const data = {forwarded: true};
+    for (const k of ["text", "photo", "audio", "secs"]) if (m[k]) data[k] = m[k];
+    $("targets").replaceChildren();
+    const all = [...friends.map(p => [idWith(p.id), p.name]), ...mine.docs.map(d => ["g:" + d.id, "👥 " + d.data().name])];
+    all.forEach(([to, name]) => el("button", "", name, $("targets")).onclick = () => {
+      send(data, to); $("pick").hidden = true; alert("Forwarded.");
+    });
+    $("pick").hidden = false;
+  } catch (e) { fail(e); }
+}
+$("pclose2").onclick = () => $("pick").hidden = true;
+
+const inviteURL = () => location.origin + location.pathname + "?add=" + auth.currentUser.uid;
+function showQR() {
+  const draw = () => { $("qrbox").replaceChildren(); new QRCode($("qrbox"), {text: inviteURL(), width: 220, height: 220}); };
+  $("qr").hidden = false;
+  if (window.QRCode) return draw();
+  const script = document.createElement("script");
+  script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  script.onload = draw;
+  script.onerror = () => $("qrbox").textContent = "Could not load the QR code. Use Share link.";
+  document.head.append(script);
+}
+$("qclose").onclick = () => $("qr").hidden = true;
+$("qshare").onclick = invite;
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
