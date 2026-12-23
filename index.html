@@ -154,6 +154,8 @@ select{font:inherit;padding:12px;border-radius:14px}
 #callav{width:110px;height:110px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:46px;flex:none;animation:halo 1.4s infinite}
 @keyframes halo{from{box-shadow:0 0 0 0 #ffffff55}to{box-shadow:0 0 0 24px #ffffff00}}
 #call.video #callav{display:none}
+.sub{display:block;font:400 12px system-ui;opacity:.85}
+.av.on{box-shadow:0 0 0 3px #22c55e;margin:0 2px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -203,6 +205,7 @@ select{font:inherit;padding:12px;border-radius:14px}
   <label><input type="checkbox" id="pphoto">Only contacts see my photo and About</label>
   <label><input type="checkbox" id="pviews">Share and see Vibes views</label>
   <label><input type="checkbox" id="preads">Send read receipts</label>
+  <label><input type="checkbox" id="pseen">Show when I am online and last seen</label>
   <b>Blocked people</b><div id="blist"></div>
   <a href="privacy.html">Privacy policy</a>
   <button>Save</button><button type="button" id="pvclose">Cancel</button>
@@ -347,7 +350,9 @@ onAuthStateChanged(auth, user => {
     $("admin").hidden = true;
     getDoc(doc(db, "admins", user.uid)).then(d => $("admin").hidden = !d.exists()).catch(() => {});
     stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
+      const started = !prefs.name;
       prefs = d.data() ?? {};
+      if (started) beat();
       if (prefs.photo || prefs.about) saveCard({photo: prefs.photo ?? "", about: prefs.about ?? ""}).catch(fail);
     }, fail);
     stopBlocked = onSnapshot(collection(db, "users", user.uid, "blocked"), s => blocked = new Set(s.docs.map(d => d.id)), fail);
@@ -407,6 +412,7 @@ function home(tab = "Home") {
       card(d.id).then(c => {
         if (c.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = c.photo; }
         if (c.about && last.textContent === "Tap to chat") last.textContent = c.about;
+        if (!prefs.hideSeen && seenText(c) === "online") av.classList.add("on");
       });
       rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), s => {
         const m = s.docs[0]?.data();
@@ -620,6 +626,15 @@ function openChat(uid, name) {
   };
   chatId = idWith(uid);
   addContact(uid);
+  let presence = {}, isTyping = false;
+  const header = () => {
+    $("title").textContent = name;
+    const sub = isTyping ? "typing…" : prefs.hideSeen ? "" : seenText(presence);
+    if (sub) el("small", "sub", sub, $("title"));
+  };
+  stops.push(onSnapshot(cardRef(uid), d => { presence = d.data() ?? {}; header(); }, () => {}));
+  const tick = setInterval(header, 30000);
+  stops.push(() => clearInterval(tick));
   const id = chatId, me = auth.currentUser.uid;
   let msgs, readAt = 0, lastTyping, lastSeen, timer;
   const draw = () => {
@@ -672,8 +687,8 @@ function openChat(uid, name) {
     const m = d.data() ?? {}, typing = m.typing?.toMillis() ?? 0;
     readAt = m.read?.toMillis() ?? 0;
     if (lastTyping !== undefined && typing && typing !== lastTyping) {
-      $("title").textContent = name + " · typing…";
-      clearTimeout(timer); timer = setTimeout(() => $("title").textContent = name, 4000);
+      isTyping = true; header();
+      clearTimeout(timer); timer = setTimeout(() => { isTyping = false; header(); }, 4000);
     }
     lastTyping = typing; draw();
   }, () => {}));
@@ -922,7 +937,7 @@ async function removeStatus(ref) { await wipe(collection(ref, "views")); await d
 
 $("popen").onclick = () => {
   $("profile").hidden = true; $("privacy").hidden = false;
-  $("pstatus").checked = !prefs.statusOff; $("pphoto").checked = !!prefs.cardPrivate; $("pviews").checked = !prefs.noViews; $("preads").checked = !prefs.noReads;
+  $("pstatus").checked = !prefs.statusOff; $("pphoto").checked = !!prefs.cardPrivate; $("pviews").checked = !prefs.noViews; $("preads").checked = !prefs.noReads; $("pseen").checked = !prefs.hideSeen;
   $("blist").replaceChildren();
   if (!blocked.size) el("p", "", "Nobody", $("blist"));
   blocked.forEach(async id => {
@@ -938,7 +953,8 @@ $("privacy").onsubmit = async e => {
   e.preventDefault();
   try {
     await setDoc(doc(db, "users", auth.currentUser.uid),
-      {statusOff: !$("pstatus").checked, cardPrivate: $("pphoto").checked, noViews: !$("pviews").checked, noReads: !$("preads").checked}, {merge: true});
+      {statusOff: !$("pstatus").checked, cardPrivate: $("pphoto").checked, noViews: !$("pviews").checked, noReads: !$("preads").checked, hideSeen: !$("pseen").checked}, {merge: true});
+    if (!$("pseen").checked) await setDoc(cardRef(auth.currentUser.uid), {seen: deleteField(), online: deleteField()}, {merge: true});
     $("privacy").hidden = true;
   } catch (x) { fail(x); }
 };
@@ -1049,6 +1065,20 @@ function watchUnread(me) {
   }), fail);
 }
 
+const beat = (online = true) => {
+  if (!auth.currentUser || !prefs.name || prefs.hideSeen) return Promise.resolve();
+  return setDoc(cardRef(auth.currentUser.uid), {online, seen: serverTimestamp()}, {merge: true}).catch(() => {});
+};
+setInterval(() => { if (!document.hidden) beat(); }, 60000);
+document.addEventListener("visibilitychange", () => beat(!document.hidden));
+function seenText(c) {
+  const at = c.seen?.toDate();
+  if (!at) return "";
+  if (c.online && Date.now() - at < 150000) return "online";
+  const day = at.toDateString() === new Date().toDateString() ? "today" : at.toLocaleDateString([], {day: "numeric", month: "short"});
+  return `last seen ${day} ${at.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`;
+}
+
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
@@ -1103,7 +1133,7 @@ $("send").onsubmit = e => {
 };
 [...nav.children].forEach(b => b.onclick = () => home(b.dataset.t));
 $("back").onclick = () => home("Chats");
-$("out").onclick = () => signOut(auth);
+$("out").onclick = async () => { await Promise.race([beat(false), new Promise(r => setTimeout(r, 1500))]); signOut(auth); };
 </script>
 </body>
 </html>
