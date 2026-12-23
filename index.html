@@ -73,6 +73,15 @@ nav .on i{background:#dbe7ff}
 #vbody img{max-width:100%;max-height:70%}
 .sheet{max-height:85vh;overflow:auto}
 .sheet input[type=checkbox]{margin-right:8px}
+[data-theme=dark]{color-scheme:dark}
+[data-theme=dark] body,[data-theme=dark] .row,[data-theme=dark] nav,[data-theme=dark] .sheet,[data-theme=dark] .sheet button{background:#0f172a;color:#e8eeff}
+[data-theme=dark] .info b{color:#e8eeff}
+[data-theme=dark] main.chat,[data-theme=dark] #send{background:#070d1c}
+[data-theme=dark] .msg:not(.me),[data-theme=dark] input,[data-theme=dark] #find{background:#1e293b;color:#e8eeff;border-color:#334155}
+[data-theme=dark] .row,[data-theme=dark] .item,[data-theme=dark] nav{border-color:#1e293b}
+[data-theme=dark] .info div,[data-theme=dark] .note,[data-theme=dark] nav button{color:#94a3b8}
+[data-theme=dark] nav .on{color:#7aa7ff}
+[data-theme=dark] nav .on i{background:#1e3a8a}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -86,7 +95,7 @@ nav .on i{background:#dbe7ff}
   <button id="prof" aria-label="My profile" hidden>👤</button>
   <button id="out" hidden>Sign out</button>
 </header>
-<nav hidden><button data-t="Chats"><i>💬</i>Chats</button><button data-t="Status"><i>⭕</i>Status</button><button data-t="Feed"><i>📰</i>Feed</button><button data-t="Market"><i>🛍️</i>Market</button><button data-t="Gigs"><i>💼</i>Gigs</button><button data-t="Calls"><i>📞</i>Calls</button></nav>
+<nav hidden><button data-t="Chats"><i>💬</i>Chats</button><button data-t="Status"><i>⭕</i>Status</button><button data-t="Market"><i>🛍️</i>Market</button><button data-t="Gigs"><i>💼</i>Gigs</button><button data-t="Calls"><i>📞</i>Calls</button></nav>
 <div id="call" hidden>
   <b id="who"></b><p id="state" aria-live="polite"></p>
   <video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
@@ -104,7 +113,7 @@ nav .on i{background:#dbe7ff}
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
-  <button>Save</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
+  <button>Save</button><button type="button" id="theme"></button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -272,7 +281,6 @@ function home(tab = "Chats") {
   [...nav.children].forEach(b => b.className = b.dataset.t === tab ? "on" : "");
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Status") return statuses();
-  if (tab === "Feed") return feed();
   if (tab !== "Chats") return el("p", "note", tab === "Calls" ? "To call someone, open their chat and tap 📞." : tab + " is coming next.");
   let rowStops = [];
   $("find").hidden = false; $("find").value = "";
@@ -386,9 +394,9 @@ async function statuses() {
     const info = el("div", "info", "", row);
     el("b", "", id === me ? "My status" : latest.name, info);
     el("div", "", latest ? time(latest.d.data()) : "Tap to add status", info);
-    row.onclick = () => latest ? (av.classList.add("seen"), play(items, 0)) : composer("status");
+    row.onclick = () => latest ? (av.classList.add("seen"), play(items, 0)) : composer();
   });
-  el("button", "act", "+ Add status").onclick = () => composer("status");
+  el("button", "act", "+ Add status").onclick = composer;
 }
 
 let vtimer;
@@ -437,36 +445,17 @@ $("story").onsubmit = async e => {
   if (!text && !file) return;
   button.disabled = true;
   try {
-    const me = auth.currentUser.uid, to = $("story").dataset.to;
+    const me = auth.currentUser.uid;
     const post = {text, photo: file ? await shrink(file) : "", at: serverTimestamp()};
-    if (to === "feed") await addDoc(collection(db, "listings"), {...post, kind: "post", seller: me, name: auth.currentUser.displayName || "Oya user"});
-    else await addDoc(statusOf(me), post);
-    $("story").reset(); home(to === "feed" ? "Feed" : "Status");
+    await addDoc(statusOf(me), post);
+    $("story").reset(); home("Status");
   } catch (x) { fail(x); }
   button.disabled = false;
 };
 
-function composer(to) {
+function composer() {
   const form = $("story");
-  form.dataset.to = to; form.hidden = !form.hidden;
-  form.querySelector("button").textContent = to === "feed" ? "Post to Feed" : "Post status";
-}
-
-function feed() {
-  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => {
-    list.replaceChildren();
-    el("button", "act", "+ New post").onclick = () => composer("feed");
-    const posts = snap.docs.filter(d => d.data().kind === "post" && !blocked.has(d.data().seller));
-    if (!posts.length) el("p", "note", "No posts yet. Share the first one.");
-    posts.forEach(d => {
-      const m = d.data(), box = el("div", "item", ""), mine = m.seller === auth.currentUser.uid;
-      el("b", "", m.name + " ", box); el("small", "", time(m), box);
-      if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
-      el("div", "", m.text, box);
-      el("button", "act", mine ? "Remove" : "Message", box).onclick = () => mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
-      if (!mine) el("button", "link", "Report post", box).onclick = () => report(m.seller, d.id);
-    });
-  }, fail));
+  form.hidden = !form.hidden;
 }
 
 $("find").oninput = () => list.querySelectorAll(".row").forEach(r => r.hidden = !r.textContent.toLowerCase().includes($("find").value.toLowerCase()));
@@ -720,6 +709,16 @@ $("privacy").onsubmit = async e => {
     $("privacy").hidden = true;
   } catch (x) { fail(x); }
 };
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "Use white theme" : "Use dark theme";
+  try { localStorage.setItem("theme", theme); } catch (e) {}
+}
+let savedTheme = "light";
+try { savedTheme = localStorage.getItem("theme") || "light"; } catch (e) {}
+setTheme(savedTheme);
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 $("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
 $("send").onsubmit = e => {
