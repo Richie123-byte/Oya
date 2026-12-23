@@ -107,6 +107,9 @@ nav{padding-bottom:max(env(safe-area-inset-bottom,0px),14px)}
 header{padding-top:calc(12px + env(safe-area-inset-top,0px))}
 main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #send{padding-bottom:max(env(safe-area-inset-bottom,0px),8px)}
+.badge{background:#0b5cff;color:#fff;border-radius:10px;min-width:20px;padding:2px 6px;font:700 12px system-ui;text-align:center}
+nav button{position:relative}
+nav .badge{position:absolute;top:4px;right:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -274,8 +277,11 @@ onAuthStateChanged(auth, user => {
   stopRinging?.(); stopRinging = null; endCall();
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
   stopPrefs?.(); stopPrefs = null; prefs = {};
+  stopContacts?.(); stopContacts = null;
+  Object.values(watchers).forEach(stop => stop()); watchers = {}; unread = {}; showBadges();
   if (user) {
     listenForCalls(user);
+    watchUnread(user.uid);
     stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
       prefs = d.data() ?? {};
       if (prefs.photo || prefs.about) saveCard({photo: prefs.photo ?? "", about: prefs.about ?? ""}).catch(fail);
@@ -329,6 +335,9 @@ function home(tab = "Chats") {
       el("b", "", name, info);
       const last = el("div", "", "Tap to chat", info), at = el("small", "", "", row);
       row.onclick = () => openChat(d.id, name);
+      row.dataset.uid = d.id;
+      el("span", "badge", "", row);
+      showBadges();
       card(d.id).then(c => {
         if (c.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = c.photo; }
         if (c.about && last.textContent === "Tap to chat") last.textContent = c.about;
@@ -538,6 +547,8 @@ function openChat(uid, name) {
       el("small", "", time(m), b);
     });
     list.scrollTop = list.scrollHeight;
+    const newest = snap.docs.at(-1)?.data();
+    if (newest && !document.hidden) { markRead(chatId, newest.at?.toMillis() ?? Date.now()); unread[uid] = 0; showBadges(); }
   }, fail));
 }
 
@@ -575,6 +586,7 @@ function endCall(remove = true) {
   const c = call;
   if (!c) return;
   call = null;
+  stopRing();
   c.stop?.(); clearTimeout(c.timer);
   c.mic?.getTracks().forEach(t => t.stop()); c.pc?.close();
   if (remove && c.ref) deleteDoc(c.ref).catch(() => {});
@@ -642,6 +654,7 @@ function listenForCalls(user) {
       if (type === "added" && !call && !blocked.has(m.from) && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
         call = {ref: d.ref, offer: m.offer, video: !!m.video};
         showCall(m.name, m.video ? "Incoming video call" : "Incoming voice call", true);
+        ring();
       }
     });
   }, fail);
@@ -649,6 +662,7 @@ function listenForCalls(user) {
 
 $("answer").onclick = async () => {
   const c = call;
+  stopRing();
   $("answer").hidden = true; $("state").textContent = "Connecting…";
   try {
     await connect(c);
@@ -788,6 +802,55 @@ function callLog() {
     });
     el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
   }, fail));
+}
+
+let unread = {}, watchers = {}, stopContacts = null, sound, ringer;
+for (const type of ["click", "touchend"]) document.addEventListener(type, () => {
+  try { sound ??= new (window.AudioContext || window.webkitAudioContext)(); sound.resume(); } catch (e) {}
+}, true);
+function beep(pitch, delay = 0) {
+  if (sound?.state !== "running") return;
+  const tone = sound.createOscillator(), volume = sound.createGain(), start = sound.currentTime + delay;
+  tone.frequency.value = pitch; volume.gain.value = 0.15;
+  tone.connect(volume).connect(sound.destination);
+  tone.start(start); tone.stop(start + 0.18);
+}
+function stopRing() { clearInterval(ringer); }
+function ring() {
+  stopRing();
+  const once = () => { beep(880); beep(660, 0.25); beep(880, 0.5); navigator.vibrate?.(400); };
+  once(); ringer = setInterval(once, 2000);
+}
+function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) || 0; } catch (e) { return 0; } }
+function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
+function showBadges() {
+  const label = n => n > 9 ? "9+" : String(n);
+  const tab = nav.querySelector('[data-t="Chats"]');
+  const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
+  const total = Object.values(unread).reduce((a, b) => a + b, 0);
+  mark.textContent = label(total); mark.hidden = !total;
+  list.querySelectorAll(".row[data-uid]").forEach(row => {
+    const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
+    badge.textContent = label(n); badge.hidden = !n;
+  });
+}
+function watchUnread(me) {
+  stopContacts = onSnapshot(contactsOf(me), contacts => contacts.docs.forEach(({id: uid}) => {
+    if (watchers[uid]) return;
+    const id = idWith(uid);
+    if (!lastRead(id)) markRead(id, Date.now());
+    let first = true;
+    watchers[uid] = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(10)), snap => {
+      if (chatId === id && !$("back").hidden && !document.hidden && snap.docs[0])
+        markRead(id, snap.docs[0].data().at?.toMillis() ?? Date.now());
+      const since = lastRead(id);
+      const isNew = m => m.from === uid && (m.at?.toMillis() ?? 0) > since;
+      unread[uid] = snap.docs.filter(d => isNew(d.data())).length;
+      if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep(1040);
+      first = false;
+      showBadges();
+    }, () => {});
+  }), fail);
 }
 
 $("text").oninput = () => setGo($("text").value.trim() ? "send" : "mic");
