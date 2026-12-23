@@ -110,6 +110,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .badge{background:#0b5cff;color:#fff;border-radius:10px;min-width:20px;padding:2px 6px;font:700 12px system-ui;text-align:center}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
+.tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -364,8 +365,11 @@ function market(gigs) {
     el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
     const posts = snap.docs.filter(d => (d.data().kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(d.data().seller));
     if (!posts.length) el("p", "note", gigs ? "No jobs yet. Post the first one." : "Nothing for sale yet. Post the first item.");
+    const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
+    posts.sort((a, b) => featured(b) - featured(a));
     posts.forEach(d => {
       const m = d.data(), box = el("div", "item", "");
+      if (featured(d)) el("span", "tag", "⭐ Featured", box);
       if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
       el("div", "", m.what, box);
       el("b", "", m.price, box);
