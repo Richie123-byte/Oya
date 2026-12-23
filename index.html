@@ -141,7 +141,7 @@ nav .badge{position:absolute;top:4px;right:6px}
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
-  <button>Save</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
+  <button>Save</button><button type="button" id="testsound">Test ringtone</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -804,23 +804,38 @@ function callLog() {
   }, fail));
 }
 
-let unread = {}, watchers = {}, stopContacts = null, sound, ringer;
-for (const type of ["click", "touchend"]) document.addEventListener(type, () => {
-  try { sound ??= new (window.AudioContext || window.webkitAudioContext)(); sound.resume(); } catch (e) {}
+let unread = {}, watchers = {}, stopContacts = null;
+function tone(notes, seconds) {
+  const rate = 8000, n = rate * seconds, v = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  text(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, note = notes.find(([, start]) => t >= start && t < start + 0.2);
+    v.setInt16(44 + i * 2, note ? Math.sin(2 * Math.PI * note[0] * t) * 24000 : 0, true);
+  }
+  return new Audio(URL.createObjectURL(new Blob([v.buffer], {type: "audio/wav"})));
+}
+const ringSound = tone([[880, 0], [660, 0.25], [880, 0.5]], 2), ping = tone([[1040, 0]], 0.25);
+ringSound.loop = true;
+let unlocked = false;
+document.addEventListener("click", e => {
+  if (unlocked || e.target.id === "testsound") return;
+  unlocked = true;
+  for (const a of [ringSound, ping]) {
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; unlocked = false; });
+  }
 }, true);
-function beep(pitch, delay = 0) {
-  if (sound?.state !== "running") return;
-  const tone = sound.createOscillator(), volume = sound.createGain(), start = sound.currentTime + delay;
-  tone.frequency.value = pitch; volume.gain.value = 0.15;
-  tone.connect(volume).connect(sound.destination);
-  tone.start(start); tone.stop(start + 0.18);
-}
-function stopRing() { clearInterval(ringer); }
-function ring() {
-  stopRing();
-  const once = () => { beep(880); beep(660, 0.25); beep(880, 0.5); navigator.vibrate?.(400); };
-  once(); ringer = setInterval(once, 2000);
-}
+function beep() { ping.currentTime = 0; ping.play().catch(() => {}); }
+function stopRing() { ringSound.pause(); ringSound.currentTime = 0; }
+function ring() { stopRing(); ringSound.muted = false; ringSound.play().catch(() => {}); navigator.vibrate?.([400, 200, 400]); }
+$("testsound").onclick = () => {
+  ringSound.muted = false;
+  ringSound.play().then(() => setTimeout(stopRing, 4000)).catch(() => alert("Your phone blocked the sound."));
+};
 function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) || 0; } catch (e) { return 0; } }
 function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
 function showBadges() {
@@ -846,7 +861,7 @@ function watchUnread(me) {
       const since = lastRead(id);
       const isNew = m => m.from === uid && (m.at?.toMillis() ?? 0) > since;
       unread[uid] = snap.docs.filter(d => isNew(d.data())).length;
-      if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep(1040);
+      if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
       first = false;
       showBadges();
     }, () => {});
