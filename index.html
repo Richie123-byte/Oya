@@ -7,6 +7,7 @@
 <title>Oya</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
 <style>
 *{box-sizing:border-box;margin:0}
 body{font:16px system-ui,sans-serif;color:#0d1b3d;background:#fff;display:flex;flex-direction:column;height:100vh;height:100dvh}
@@ -82,6 +83,26 @@ nav .on i{background:#dbe7ff}
 [data-theme=dark] .info div,[data-theme=dark] .note,[data-theme=dark] nav button{color:#94a3b8}
 [data-theme=dark] nav .on{color:#7aa7ff}
 [data-theme=dark] nav .on i{background:#1e3a8a}
+body,nav button,input,button{font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+header{background:#fff;color:#0d1b3d;border-bottom:1px solid #e6ecf8;min-height:58px}
+header b{color:#0b5cff;font-weight:800;letter-spacing:-.4px}
+header button{color:#0b5cff;padding:6px}
+nav i{display:flex;justify-content:center;padding:4px 0}
+input{border-radius:14px}
+.row{padding:13px 16px;border-bottom:0}
+.av{width:52px;height:52px;font-size:19px}
+.item{margin:10px 12px 0;border:1px solid #e6ecf8;border-radius:16px}
+main:not(.chat){padding-bottom:80px}
+main>.act{position:fixed;right:16px;bottom:82px;margin:0;border-radius:18px;padding:15px 20px;font-weight:700;box-shadow:0 6px 18px #0b5cff55;z-index:2}
+.day{align-self:center;font-size:12px;background:#fff;color:#66718f;padding:4px 12px;border-radius:10px;margin:6px}
+.info .missed{color:#d92d20}
+#auth h1{font-size:44px;color:#0b5cff;text-align:center;margin-top:8vh}
+#auth>p:first-of-type{text-align:center;color:#66718f;margin-bottom:14px}
+[data-theme=dark] header{background:#0f172a;border-color:#1e293b}
+[data-theme=dark] header b{color:#e8eeff}
+[data-theme=dark] .item{border-color:#1e293b}
+[data-theme=dark] .day{background:#1e293b}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -93,9 +114,9 @@ nav .on i{background:#dbe7ff}
   <button id="callbtn" aria-label="Voice call" hidden>📞</button>
   <button id="more" aria-label="Report or block" hidden>⋮</button>
   <button id="prof" aria-label="My profile" hidden>👤</button>
-  <button id="out" hidden>Sign out</button>
+  
 </header>
-<nav hidden><button data-t="Chats"><i>💬</i>Chats</button><button data-t="Status"><i>⭕</i>Status</button><button data-t="Market"><i>🛍️</i>Market</button><button data-t="Gigs"><i>💼</i>Gigs</button><button data-t="Calls"><i>📞</i>Calls</button></nav>
+<nav hidden><button data-t="Chats"><i><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></i>Chats</button><button data-t="Status"><i><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg></i>Status</button><button data-t="Market"><i><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg></i>Market</button><button data-t="Gigs"><i><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg></i>Gigs</button><button data-t="Calls"><i><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></i>Calls</button></nav>
 <div id="call" hidden>
   <b id="who"></b><p id="state" aria-live="polite"></p>
   <video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
@@ -113,7 +134,7 @@ nav .on i{background:#dbe7ff}
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
-  <button>Save</button><button type="button" id="theme"></button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
+  <button>Save</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -134,6 +155,7 @@ nav .on i{background:#dbe7ff}
   <button type="button" id="pvdel">Delete account</button>
 </form>
 <form id="auth">
+  <h1>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
   <input id="email" type="email" placeholder="Email" required>
   <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
@@ -189,6 +211,7 @@ const time = m => (m.at?.toDate() ?? new Date()).toLocaleTimeString([], {hour:"2
 function el(tag, cls, text, parent = list) {
   const e = document.createElement(tag);
   e.className = cls; e.textContent = text;
+  if (cls.startsWith("av")) e.style.background = `hsl(${[...text].reduce((h, c) => h + c.charCodeAt(0) * 47, 200) % 360} 55% 42%)`;
   parent.append(e);
   return e;
 }
@@ -281,7 +304,7 @@ function home(tab = "Chats") {
   [...nav.children].forEach(b => b.className = b.dataset.t === tab ? "on" : "");
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Status") return statuses();
-  if (tab !== "Chats") return el("p", "note", tab === "Calls" ? "To call someone, open their chat and tap 📞." : tab + " is coming next.");
+  if (tab === "Calls") return callLog();
   let rowStops = [];
   $("find").hidden = false; $("find").value = "";
   stops.push(() => rowStops.forEach(s => s()));
@@ -497,8 +520,11 @@ function openChat(uid, name) {
   addContact(uid);
   stops.push(onSnapshot(query(messages(chatId), orderBy("at")), snap => {
     list.replaceChildren();
+    let day = "";
     snap.forEach(d => {
-      const m = d.data();
+      const m = d.data(), date = m.at?.toDate() ?? new Date();
+      const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
+      if (label !== day) el("div", "day", day = label);
       const b = el("div", m.from === auth.currentUser.uid ? "msg me" : "msg", "");
       if (m.audio?.startsWith("data:audio/")) {
         const a = el("audio", "", "", b); a.controls = true; a.src = m.audio;
@@ -523,7 +549,7 @@ async function record() {
   r.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
     clearTimeout(r.timer);
-    rec = null; $("go").textContent = "🎤"; $("text").placeholder = "Message";
+    rec = null; setGo("mic"); $("text").placeholder = "Message";
     if (r.cancelled) return;
     const file = new FileReader();
     file.onload = () => file.result.length < 900000 ? send({audio: file.result}, id) : alert("Voice note too long.");
@@ -531,7 +557,7 @@ async function record() {
   };
   r.start(); rec = r;
   r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
-  $("go").textContent = "⏹"; $("text").placeholder = "Recording… tap ⏹ to send";
+  setGo("stop"); $("text").placeholder = "Recording… tap stop to send";
 }
 
 let call = null, stopRinging = null;
@@ -591,13 +617,14 @@ async function startCall(uid, name, video) {
     await setDoc(c.ref, {from: auth.currentUser.uid, to: uid, name: auth.currentUser.displayName || "Oya user",
       offer: c.pc.localDescription.sdp, video, at: serverTimestamp()});
     if (c !== call) return;
+    logCall(c.ref.id, uid, name, video);
     c.timer = setTimeout(() => c === call && endCall(), 45000);
     c.stop = onSnapshot(c.ref, snap => {
       if (c !== call) return;
       if (!snap.exists()) return endCall(false);
       const sdp = snap.data().answer;
       if (sdp && !c.answered) {
-        c.answered = true; $("state").textContent = "Connecting…";
+        c.answered = true; updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true}).catch(() => {}); $("state").textContent = "Connecting…";
         c.pc.setRemoteDescription({type: "answer", sdp}).catch(e => callFailed(c, e));
       }
     }, e => callFailed(c, e));
@@ -625,7 +652,10 @@ $("answer").onclick = async () => {
     await c.pc.setRemoteDescription({type: "offer", sdp: c.offer});
     await c.pc.setLocalDescription(await c.pc.createAnswer());
     await gathered(c.pc);
-    if (c === call) await updateDoc(c.ref, {answer: c.pc.localDescription.sdp});
+    if (c === call) {
+      await updateDoc(c.ref, {answer: c.pc.localDescription.sdp});
+      updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true}).catch(() => {});
+    }
   } catch (e) { callFailed(c, e); }
 };
 $("hang").onclick = () => endCall();
@@ -656,6 +686,7 @@ $("del").onsubmit = async e => {
     for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
     await deleteDoc(doc(db, "users", me, "card", "info"));
     await wipe(contactsOf(me));
+    await wipe(collection(db, "users", me, "history"));
     await wipe(collection(db, "users", me, "blocked"));
     await setDoc(doc(db, "users", me), {deleted: true});
     await deleteUser(user);
@@ -720,14 +751,50 @@ try { savedTheme = localStorage.getItem("theme") || "light"; } catch (e) {}
 setTheme(savedTheme);
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
-$("text").oninput = () => $("go").textContent = $("text").value.trim() ? "➤" : "🎤";
+const ICONS = {
+  back: "M19 12H5M11 6l-6 6 6 6", more: "M12 5h.01M12 12h.01M12 19h.01",
+  prof: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0", callbtn: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+  vidbtn: "M3 6h12v12H3ZM15 10l6-3v10l-6-3", cam: "M4 7h4l2-3h4l2 3h4v13H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", send: "M4 12 20 4l-6 16-3-7Z", stop: "M7 7h10v10H7Z"
+};
+const svg = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
+function setGo(k) { $("go").innerHTML = svg(k); }
+for (const id of ["back", "more", "prof", "callbtn", "vidbtn", "cam"]) $(id).innerHTML = svg(id);
+setGo("mic");
+
+const logRef = (uid, id) => doc(db, "users", uid, "history", id);
+function logCall(id, uid, name, video) {
+  const me = auth.currentUser.uid, base = {video, answered: false, at: serverTimestamp()};
+  setDoc(logRef(me, id), {...base, other: uid, name, out: true}).catch(() => {});
+  setDoc(logRef(uid, id), {...base, other: me, name: auth.currentUser.displayName || "Oya user", out: false}).catch(() => {});
+}
+function callLog() {
+  const log = collection(db, "users", auth.currentUser.uid, "history");
+  stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => {
+    list.replaceChildren();
+    if (snap.empty) return el("p", "note", "No calls yet. Open a chat and tap the phone icon.");
+    snap.forEach(d => {
+      const m = d.data(), row = el("button", "row", ""), missed = !m.out && !m.answered;
+      el("span", "av", (m.name || "?")[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", m.name, info);
+      const kind = m.out ? (m.answered ? "↗ Outgoing" : "↗ No answer") : (missed ? "↙ Missed" : "↙ Incoming");
+      const date = (m.at?.toDate() ?? new Date()).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+      el("div", missed ? "missed" : "", `${kind} ${m.video ? "video" : "voice"} · ${date}`, info);
+      row.onclick = () => startCall(m.other, m.name, !!m.video);
+    });
+    el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
+  }, fail));
+}
+
+$("text").oninput = () => setGo($("text").value.trim() ? "send" : "mic");
 $("send").onsubmit = e => {
   e.preventDefault();
   if (rec) return rec.stop();
   const text = $("text").value.trim();
   if (!text) return record().catch(() => alert("Allow microphone access to send voice notes."));
   send({text});
-  $("text").value = ""; $("go").textContent = "🎤";
+  $("text").value = ""; setGo("mic");
 };
 [...nav.children].forEach(b => b.onclick = () => home(b.dataset.t));
 $("back").onclick = () => home();
