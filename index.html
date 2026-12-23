@@ -812,7 +812,8 @@ function endCall(remove = true) {
   if (!c) return;
   call = null;
   stopRing();
-  c.stop?.(); clearTimeout(c.timer);
+  c.stop?.(); clearTimeout(c.timer); clearInterval(c.clock);
+  if (c.since && c.ref && auth.currentUser) updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true, secs: Math.round((Date.now() - c.since) / 1000)}).catch(() => {});
   c.mic?.getTracks().forEach(t => t.stop()); c.pc?.close();
   if (remove && c.ref) deleteDoc(c.ref).catch(() => {});
   $("remote").srcObject = $("mine").srcObject = null; $("call").hidden = true;
@@ -827,7 +828,12 @@ async function connect(c) {
   mic.getTracks().forEach(t => c.pc.addTrack(t, mic));
   c.pc.ontrack = e => { $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {}); };
   c.pc.onconnectionstatechange = () => {
-    if (c.pc.connectionState === "connected") { clearTimeout(c.timer); $("state").textContent = "Connected"; }
+    if (c.pc.connectionState === "connected" && c === call) {
+      clearTimeout(c.timer); $("state").textContent = "Connected";
+      c.since ??= Date.now();
+      clearInterval(c.clock);
+      c.clock = setInterval(() => $("state").textContent = span((Date.now() - c.since) / 1000), 1000);
+    }
     if (c.pc.connectionState === "failed") $("state").textContent = "Could not connect. Try Wi-Fi.";
   };
 }
@@ -1013,6 +1019,10 @@ function logCall(id, uid, name, video) {
   setDoc(logRef(me, id), {...base, other: uid, name, out: true}).catch(() => {});
   setDoc(logRef(uid, id), {...base, other: me, name: auth.currentUser.displayName || "Oya user", out: false}).catch(() => {});
 }
+function span(seconds) {
+  const t = Math.floor(seconds), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, two = n => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`;
+}
 function callLog() {
   const log = collection(db, "users", auth.currentUser.uid, "history");
   stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => {
@@ -1025,7 +1035,7 @@ function callLog() {
       el("b", "", m.name, info);
       const kind = m.out ? (m.answered ? "↗ Outgoing" : "↗ No answer") : (missed ? "↙ Missed" : "↙ Incoming");
       const date = (m.at?.toDate() ?? new Date()).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
-      el("div", missed ? "missed" : "", `${kind} ${m.video ? "video" : "voice"} · ${date}`, info);
+      el("div", missed ? "missed" : "", `${kind} ${m.video ? "video" : "voice"}${m.secs ? " · " + span(m.secs) : ""} · ${date}`, info);
       row.onclick = () => startCall(m.other, m.name, !!m.video);
     });
     el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
