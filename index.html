@@ -111,6 +111,18 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
+#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
+.chips{display:flex;gap:8px;padding:6px 12px;flex:none}
+.chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#0b5cff;padding:7px 16px}
+.chip.on{background:#0b5cff;color:#fff}
+.heart{margin-left:8px}
+.skel{flex:none;height:56px;margin:10px 14px;border-radius:14px;background:#8aa2d026;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.4}}
+.row,.item,.note{animation:rise .25s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media (min-width:760px){body{max-width:720px;margin:auto;border-inline:1px solid #8aa2d044}main>.act{right:calc(50% - 344px)}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -139,10 +151,11 @@ nav .badge{position:absolute;top:4px;right:6px}
   <button>Delete my account</button><button type="button" id="delno">Cancel</button>
 </form>
 <form id="profile" class="sheet" hidden>
+  <h2>My profile</h2><img id="myav" alt="Your photo" hidden>
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
-  <button>Save</button><button type="button" id="testsound">Test ringtone</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Cancel</button>
+  <button>Save</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -153,7 +166,7 @@ nav .badge{position:absolute;top:4px;right:6px}
   <button id="vremove">Remove this vibe</button>
 </div>
 <form id="privacy" class="sheet" hidden>
-  <b>Privacy</b>
+  <h2>Privacy</h2>
   <label><input type="checkbox" id="pstatus">Show my vibes to my contacts</label>
   <label><input type="checkbox" id="pphoto">Only contacts see my photo and About</label>
   <label><input type="checkbox" id="pviews">Share and see Vibes views</label>
@@ -212,7 +225,8 @@ const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const list = $("list"), nav = document.querySelector("nav");
 let stops = [], chatId, rec;
-const fail = e => alert("Something went wrong: " + (e.code || e.message));
+const fail = e => alert({"permission-denied": "You don't have permission to do that.", unavailable: "You're offline. Check your connection and try again.",
+  "resource-exhausted": "Oya is very busy today. Please try again later."}[e.code] ?? "Something went wrong: " + (e.code || e.message));
 const messages = id => collection(db, "chats", id, "messages");
 const idWith = uid => [auth.currentUser.uid, uid].sort().join("_");
 const time = m => (m.at?.toDate() ?? new Date()).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
@@ -313,11 +327,12 @@ function screen(title, inChat) {
 function home(tab = "Chats") {
   screen("Oya", false);
   [...nav.children].forEach(b => b.className = b.dataset.t === tab ? "on" : "");
+  if (tab !== "Vibes") for (let i = 0; i < 4; i++) el("div", "skel", "");
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Vibes") return statuses();
   if (tab === "Calls") return callLog();
   let rowStops = [];
-  $("find").hidden = false; $("find").value = "";
+  $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search chats";
   stops.push(() => rowStops.forEach(s => s()));
   stops.push(onSnapshot(contactsOf(auth.currentUser.uid), async snap => {
     const v = view;
@@ -354,32 +369,48 @@ function home(tab = "Chats") {
   }, fail));
 }
 
+function savedIds() { try { return new Set(JSON.parse(localStorage.getItem("saved-" + auth.currentUser.uid)) ?? []); } catch (e) { return new Set(); } }
 function market(gigs) {
   $("sell").reset();
   $("sell").dataset.kind = gigs ? "gig" : "item";
   $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
   $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
   $("photo").hidden = gigs;
-  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => {
+  $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
+  let shelf = "All", latest, saved = savedIds();
+  const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
+  const draw = () => {
     list.replaceChildren();
+    const chips = el("div", "chips", "");
+    for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "chip on" : "chip", c, chips).onclick = () => { shelf = c; draw(); };
     el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
-    const posts = snap.docs.filter(d => (d.data().kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(d.data().seller));
-    if (!posts.length) el("p", "note", gigs ? "No jobs yet. Post the first one." : "Nothing for sale yet. Post the first item.");
-    const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
-    posts.sort((a, b) => featured(b) - featured(a));
+    const posts = latest.docs.filter(d => {
+      const m = d.data();
+      return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller)
+        && (shelf !== "Saved" || saved.has(d.id)) && (shelf !== "Mine" || m.seller === auth.currentUser.uid);
+    }).sort((a, b) => featured(b) - featured(a));
+    if (!posts.length) el("p", "note", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
     posts.forEach(d => {
-      const m = d.data(), box = el("div", "item", "");
+      const m = d.data(), box = el("div", "item", ""), mine = m.seller === auth.currentUser.uid;
       if (featured(d)) el("span", "tag", "⭐ Featured", box);
       if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
-      el("div", "", m.what, box);
-      el("b", "", m.price, box);
-      el("div", "", m.where + " · " + m.name, box);
-      const mine = m.seller === auth.currentUser.uid;
+      el("div", "", m.what, box); el("b", "", m.price, box); el("div", "", m.where + " · " + m.name, box);
       el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
         mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
+      el("button", "heart", saved.has(d.id) ? "♥ Saved" : "♡ Save", box).onclick = () => {
+        saved.has(d.id) ? saved.delete(d.id) : saved.add(d.id);
+        try { localStorage.setItem("saved-" + auth.currentUser.uid, JSON.stringify([...saved])); } catch (e) {}
+        draw();
+      };
       if (!mine) el("button", "link", "Report post", box).onclick = () => report(m.seller, d.id);
     });
-  }, fail));
+    search();
+  };
+  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => { latest = snap; draw(); }, fail));
+}
+function search() {
+  const term = $("find").value.toLowerCase();
+  list.querySelectorAll(".row, .item").forEach(r => r.hidden = !r.textContent.toLowerCase().includes(term));
 }
 
 async function shrink(file) {
@@ -497,9 +528,10 @@ function composer() {
   form.hidden = !form.hidden;
 }
 
-$("find").oninput = () => list.querySelectorAll(".row").forEach(r => r.hidden = !r.textContent.toLowerCase().includes($("find").value.toLowerCase()));
+$("find").oninput = search;
 $("prof").onclick = async () => {
   const c = await card(auth.currentUser.uid);
+  $("myav").hidden = !c.photo; if (c.photo) $("myav").src = c.photo;
   $("pname").value = prefs.name ?? ""; $("pabout").value = c.about ?? "";
   $("profile").hidden = false;
 };
@@ -820,26 +852,20 @@ function tone(notes, seconds) {
     const t = i / rate, note = notes.find(([, start]) => t >= start && t < start + 0.2);
     v.setInt16(44 + i * 2, note ? Math.sin(2 * Math.PI * note[0] * t) * 24000 : 0, true);
   }
-  return new Audio(URL.createObjectURL(new Blob([v.buffer], {type: "audio/wav"})));
+  return URL.createObjectURL(new Blob([v.buffer], {type: "audio/wav"}));
 }
-const ringSound = tone([[880, 0], [660, 0.25], [880, 0.5]], 2), ping = tone([[1040, 0]], 0.25);
+const ringURL = tone([[880, 0], [660, 0.25], [880, 0.5]], 2), pingURL = tone([[1040, 0]], 0.25), quietURL = tone([], 1);
+const ringSound = new Audio(), ping = new Audio();
 ringSound.loop = true;
 let unlocked = false;
-document.addEventListener("click", e => {
-  if (unlocked || e.target.id === "testsound") return;
+document.addEventListener("click", () => {
+  if (unlocked) return;
   unlocked = true;
-  for (const a of [ringSound, ping]) {
-    a.muted = true;
-    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; unlocked = false; });
-  }
+  for (const a of [ringSound, ping]) { a.src = quietURL; a.play().then(() => { if (a.src === quietURL) a.pause(); }).catch(() => unlocked = false); }
 }, true);
-function beep() { ping.currentTime = 0; ping.play().catch(() => {}); }
-function stopRing() { ringSound.pause(); ringSound.currentTime = 0; }
-function ring() { stopRing(); ringSound.muted = false; ringSound.play().catch(() => {}); navigator.vibrate?.([400, 200, 400]); }
-$("testsound").onclick = () => {
-  ringSound.muted = false;
-  ringSound.play().then(() => setTimeout(stopRing, 4000)).catch(() => alert("Your phone blocked the sound."));
-};
+function beep() { ping.src = pingURL; ping.play().catch(() => {}); }
+function stopRing() { ringSound.pause(); }
+function ring() { ringSound.src = ringURL; ringSound.play().catch(() => {}); navigator.vibrate?.([400, 200, 400]); }
 function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) || 0; } catch (e) { return 0; } }
 function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
 function showBadges() {
