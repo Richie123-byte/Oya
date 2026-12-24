@@ -254,6 +254,13 @@ header .logo circle:first-of-type{stroke:#2f6bff}
 button.day{border:0;font-family:inherit;color:#66718f}
 #acceptbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#2f6bff1f;font-size:13px}
 #acceptbtn{font:600 13px system-ui;border:0;border-radius:16px;background:#2f6bff;color:#fff;padding:8px 18px}
+textarea{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid #c5d4f5;min-height:84px;flex:none}
+[data-theme=dark] textarea,[data-theme=dark] select{background:#1e293b;color:#e8eeff;border-color:#334155}
+.gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;flex:none}
+#detail .gallery img{min-width:100%;scroll-snap-align:center}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere}
+.tag.state-reserved{background:#ffd9b0;color:#6b3200}
+.tag.state-sold{background:#d9dde8;color:#333a4d}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -352,8 +359,10 @@ button.day{border:0;font-family:inherit;color:#66718f}
   <input id="what" placeholder="What are you selling?" required maxlength="80">
   <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
   <select id="cat" aria-label="Category"></select>
-  <input id="where" placeholder="City and country" required maxlength="60">
-  <input id="photo" type="file" accept="image/*">
+  <textarea id="desc" placeholder="Description: condition, size, details" maxlength="1000"></textarea>
+  <select id="state" aria-label="State" required></select>
+  <input id="where" placeholder="City or area" required maxlength="60">
+  <input id="photo" type="file" accept="image/*" multiple aria-label="Up to 4 photos">
   <button>Post</button>
 </form>
 <form id="story" hidden>
@@ -430,6 +439,7 @@ $("forgot").onclick = async () => {
   } catch (x) { $("err").textContent = "Could not send: " + x.code; }
 };
 
+let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
 const contactsOf = uid => collection(db, "users", uid, "contacts");
 
@@ -493,6 +503,11 @@ onAuthStateChanged(auth, user => {
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
+    if (shared) {
+      const id = shared; shared = null;
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "listings", id)).then(d => d.exists() ? detail(d) : alert("That post is no longer available.")).catch(fail);
+    }
     if (invited && invited !== user.uid) {
       const id = invited; invited = null;
       history.replaceState(null, "", location.pathname);
@@ -564,7 +579,7 @@ function home(tab = "Home") {
 
 function savedIds() { try { return new Set(JSON.parse(localStorage.getItem("saved-" + auth.currentUser.uid)) ?? []); } catch (e) { return new Set(); } }
 function market(gigs) {
-  $("sell").reset();
+  $("sell").reset(); delete $("sell").dataset.edit;
   $("sell").dataset.kind = gigs ? "gig" : "item";
   $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
   $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
@@ -586,7 +601,7 @@ function market(gigs) {
       const m = d.data();
       return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller)
         && (cat === "All" || (m.cat ?? "Other") === cat) && (shelf !== "Saved" || saved.has(d.id)) && (shelf !== "Mine" || m.seller === auth.currentUser.uid);
-    }).sort((a, b) => featured(b) - featured(a));
+    }).sort((a, b) => (a.data().status === "sold") - (b.data().status === "sold") || featured(b) - featured(a));
     el("button", "chip", "⇅ " + order, chips).onclick = () => { order = {Newest: "Price: low", "Price: low": "Price: high", "Price: high": "Newest"}[order]; draw(); };
     if (order !== "Newest") posts.sort((x, y) => (order === "Price: low" ? 1 : -1) * (amount(x) - amount(y)));
     if (!posts.length) empty(gigs ? "💼" : "🛍️", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
@@ -596,6 +611,7 @@ function market(gigs) {
       if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
       const info = el("div", "cardinfo", "", box);
       if (featured(d)) el("span", "tag", "⭐ Featured", info);
+      if (m.status && m.status !== "available") el("span", "tag state-" + m.status, statusName(m.status, gigs), info);
       el("div", "title", m.what, info); el("div", "price", m.price, info);
       el("div", "meta", `${m.where} · ${m.name} · ${ago(m)}`, info); el("div", "meta", m.cat ?? "Other", info);
       el("button", "heart", saved.has(d.id) ? "♥" : "♡", box).onclick = e => {
@@ -628,20 +644,30 @@ async function shrink(file, max = 700, quality = 0.7) {
   return c.toDataURL("image/jpeg", quality);
 }
 
+const states = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara","Outside Nigeria"];
+$("state").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
+const statusName = (status, gig) => ({available: gig ? "Open" : "Available", reserved: gig ? "In talks" : "Reserved", sold: gig ? "Filled" : "Sold"})[status ?? "available"];
+async function removeListing(ref) { await wipe(collection(ref, "photos")); await deleteDoc(ref); }
 $("sell").onsubmit = async e => {
   e.preventDefault();
-  const button = e.submitter, kind = $("sell").dataset.kind, file = kind === "item" && $("photo").files[0];
-  button.disabled = true;
+  const form = $("sell"), button = e.submitter, kind = form.dataset.kind, id = form.dataset.edit;
+  const files = kind === "item" ? [...$("photo").files].slice(0, 4) : [];
+  button.disabled = true; button.textContent = "Publishing…";
   try {
-    await addDoc(collection(db, "listings"), {
-      kind, cat: $("cat").value,
-      what: $("what").value.trim(), price: $("price").value.trim(), where: $("where").value.trim(),
-      photo: file ? await shrink(file, 480, 0.65) : "",
-      seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()
-    });
-    $("sell").reset(); $("sell").hidden = true;
+    const city = $("where").value.trim(), state = $("state").value;
+    const data = {cat: $("cat").value, what: $("what").value.trim(), price: $("price").value.trim(), desc: $("desc").value.trim(), state, city, where: city + ", " + state};
+    if (files.length) { data.photo = await shrink(files[0], 360, 0.6); data.count = files.length; }
+    let ref;
+    if (id) { ref = doc(db, "listings", id); await updateDoc(ref, data); }
+    else ref = await addDoc(collection(db, "listings"), {photo: "", count: 0, ...data, kind, status: "available",
+      seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()});
+    if (files.length) {
+      await wipe(collection(ref, "photos"));
+      for (const [n, file] of files.entries()) await setDoc(doc(ref, "photos", String(n)), {data: await shrink(file, 900, 0.65)});
+    }
+    form.reset(); form.hidden = true; delete form.dataset.edit;
   } catch (x) { fail(x); }
-  button.disabled = false;
+  button.disabled = false; button.textContent = "Post";
 };
 
 const statusOf = uid => collection(db, "users", uid, "status");
@@ -959,7 +985,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 24");
+    el("p", "note", "Oya version 25");
   } catch (e) { fail(e); }
 }
 
@@ -1259,7 +1285,7 @@ $("del").onsubmit = async e => {
   button.disabled = true;
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $("delpass").value));
-    await wipe(query(collection(db, "listings"), where("seller", "==", me)));
+    for (const d of (await getDocs(query(collection(db, "listings"), where("seller", "==", me)))).docs) await removeListing(d.ref);
     const ids = new Set([...(await getDocs(contactsOf(me))).docs.map(d => d.id), ...blocked]);
     for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
     for (const id of ids) await deleteDoc(doc(db, "users", id, "ratings", me)).catch(() => {});
@@ -1677,17 +1703,52 @@ function amount(d) {
 }
 function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", icon, box); el("p", "", text, box); }
 function detail(d) {
-  const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid;
-  box.replaceChildren();
-  if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
+  const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid, gig = m.kind === "gig";
+  const button = (label, run) => el("button", "", label, box).onclick = run;
+  box.replaceChildren(); box.dataset.id = d.id;
+  const gallery = el("div", "gallery", "", box);
+  if (m.photo?.startsWith("data:image/")) el("img", "", "", gallery).src = m.photo;
+  if (m.count) getDocs(collection(db, "listings", d.id, "photos")).then(snap => {
+    if (box.dataset.id !== d.id || snap.empty) return;
+    gallery.replaceChildren();
+    snap.docs.forEach(p => { if (p.data().data?.startsWith("data:image/")) el("img", "", "", gallery).src = p.data().data; });
+  }).catch(() => {});
+  if (m.count > 1) el("p", "meta", `${m.count} photos · swipe to see more`, box);
   el("h2", "", m.what, box); el("div", "price", m.price, box);
-  el("p", "meta", `${m.cat ?? "Other"} · ${m.where} · ${ago(m)}`, box);
-  el("button", "", `👤 ${m.name} · View profile`, box).onclick = () => profile(m.seller, m.name);
+  el("p", "meta", `${statusName(m.status, gig)} · ${m.cat ?? "Other"} · ${m.where} · ${ago(m)}`, box);
+  if (m.desc) el("p", "desc", m.desc, box);
+  button(`👤 ${m.name} · View profile`, () => profile(m.seller, m.name));
   stars(box, m.seller, mine);
-  if (!mine) el("button", "", m.kind === "gig" ? "Message poster" : "Message seller", box).onclick = () => openChat(m.seller, m.name);
-  if (!mine) el("button", "", "Report post", box).onclick = () => report(m.seller, d.id);
-  else el("button", "", "Remove post", box).onclick = () => confirm("Remove this post?") && deleteDoc(d.ref).then(() => box.hidden = true).catch(fail);
-  el("button", "", "Back", box).onclick = () => box.hidden = true;
+  const share = async () => {
+    const url = location.origin + location.pathname + "?item=" + d.id;
+    try {
+      if (navigator.share) await navigator.share({title: m.what, text: `${m.what} · ${m.price} on Oya`, url});
+      else { await navigator.clipboard.writeText(url); alert("Link copied."); }
+    } catch (e) {}
+  };
+  if (mine) {
+    const row = el("div", "chips", "", box);
+    for (const status of ["available", "reserved", "sold"]) el("button", (m.status ?? "available") === status ? "chip on" : "chip", statusName(status, gig), row).onclick = () =>
+      updateDoc(d.ref, {status}).then(() => detail({id: d.id, ref: d.ref, data: () => ({...m, status})})).catch(fail);
+    button("Edit", () => {
+      home(gig ? "Gigs" : "Market");
+      const form = $("sell");
+      form.dataset.edit = d.id; form.hidden = false;
+      $("what").value = m.what; $("price").value = m.price; $("desc").value = m.desc ?? "";
+      $("cat").value = m.cat ?? "Other"; $("state").value = m.state ?? ""; $("where").value = m.city ?? m.where;
+      form.querySelector("button").textContent = "Save changes";
+    });
+    button("Share", share);
+    button("Remove post", () => confirm("Remove this post?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
+  } else {
+    if (m.status !== "sold") button(gig ? "Message poster" : "Message seller", () => {
+      openChat(m.seller, m.name);
+      $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
+    });
+    button("Share", share);
+    button("Report post", () => report(m.seller, d.id));
+  }
+  button("Back", () => box.hidden = true);
   box.hidden = false;
 }
 async function profile(uid, name) {
@@ -1778,14 +1839,14 @@ $("admin").onclick = async () => {
       const r = d.data(), box = el("div", "item", "");
       el("b", "", "Report: " + r.reason, box);
       el("div", "", "About user " + r.about, box);
-      if (r.item) act("Remove post", box, () => deleteDoc(doc(db, "listings", r.item)));
+      if (r.item) act("Remove post", box, () => removeListing(doc(db, "listings", r.item)));
       act("Dismiss", box, () => deleteDoc(d.ref));
     });
     posts.forEach(d => {
       const m = d.data(), box = el("div", "item", ""), on = (m.featuredUntil?.toMillis() ?? 0) > Date.now();
       el("div", "", `${on ? "⭐ " : ""}${m.what ?? m.text} · ${m.name}`, box);
       act(on ? "Unfeature" : "Feature 7 days", box, () => updateDoc(d.ref, {featuredUntil: new Date(Date.now() + (on ? 0 : 604800000))}));
-      act("Remove", box, () => deleteDoc(d.ref));
+      act("Remove", box, () => removeListing(d.ref));
     });
   } catch (e) { fail(e); }
 };
