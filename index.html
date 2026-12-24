@@ -1525,6 +1525,21 @@ async function stars(box, seller, mine) {
   } catch (e) { row.remove(); }
 }
 
+async function checkUpdate() {
+  if (document.hidden || call) return;
+  try {
+    const reply = await fetch(location.pathname, {method: "HEAD", cache: "no-store"});
+    const live = Date.parse(reply.headers.get("last-modified"));
+    if (!(live > Date.parse(document.lastModified) + 2000) || sessionStorage.getItem("updated") === String(live)) return;
+    sessionStorage.setItem("updated", live);
+    const next = new URL(location.href);
+    next.searchParams.set("u", live);
+    location.replace(next);
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", checkUpdate);
+setTimeout(checkUpdate, 3000);
+
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
