@@ -225,6 +225,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <input id="pname" placeholder="Name" maxlength="40" required>
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
+  <button type="button" id="pdel">Remove photo</button>
   <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
@@ -343,7 +344,7 @@ $("auth").onsubmit = async e => {
       await updateProfile(user, {displayName: name});
       await setDoc(doc(db, "users", user.uid), {name});
       newUser = true;
-      if ($("welcome").hidden) setUpProfile();
+      $("welcome").hidden = false;
     } else await signInWithEmailAndPassword(auth, email, pass);
   } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
 };
@@ -399,7 +400,6 @@ onAuthStateChanged(auth, user => {
   if (user) {
     listenForCalls(user);
     watchUnread(user.uid);
-    try { $("welcome").hidden = !!localStorage.getItem("welcomed"); } catch (e) {}
     $("admin").hidden = true;
     getDoc(doc(db, "admins", user.uid)).then(d => $("admin").hidden = !d.exists()).catch(() => {});
     stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
@@ -650,6 +650,7 @@ $("find").oninput = search;
 $("prof").onclick = async () => {
   const c = await card(auth.currentUser.uid);
   $("myav").hidden = !c.photo; if (c.photo) $("myav").src = c.photo;
+  $("pdel").hidden = !c.photo;
   $("pname").value = prefs.name ?? auth.currentUser.displayName ?? ""; $("pabout").value = c.about ?? "";
   $("profile").hidden = false;
 };
@@ -797,17 +798,6 @@ async function dash() {
     const hero = el("div", "hero", "");
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
-    const mine = await card(me);
-    if (v !== view) return;
-    let shared = people[0].vibes.length > 0;
-    try { if (shared) localStorage.setItem("vibed-" + me, "1"); else shared = !!localStorage.getItem("vibed-" + me); } catch (e) {}
-    const tasks = [["Add a profile photo", !!mine.photo, () => $("prof").onclick()], ["Invite a friend", contacts.length > 0, invite], ["Share your first vibe", shared, composer]];
-    const done = tasks.filter(t => t[1]).length;
-    if (done < tasks.length) {
-      const box = el("div", "todo", "");
-      el("b", "", `Getting started · ${done}/${tasks.length}`, box);
-      tasks.forEach(([label, ok, go]) => { const b = el("button", ok ? "done" : "", (ok ? "✓ " : "○ ") + label, box); b.disabled = ok; b.onclick = go; });
-    }
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
       const b = el("button", "story", "", stories);
@@ -1322,6 +1312,16 @@ function showQR() {
 }
 $("qclose").onclick = () => $("qr").hidden = true;
 $("qshare").onclick = invite;
+
+$("pdel").onclick = async () => {
+  if (!confirm("Remove your profile photo?")) return;
+  const me = auth.currentUser.uid, gone = {photo: deleteField()};
+  try {
+    await setDoc(cardRef(me), gone, {merge: true});
+    await setDoc(doc(db, "users", me), gone, {merge: true});
+    $("myav").hidden = $("pdel").hidden = true; $("ppic").value = "";
+  } catch (e) { fail(e); }
+};
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
