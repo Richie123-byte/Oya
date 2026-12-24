@@ -251,6 +251,9 @@ header .logo circle:first-of-type{stroke:#2f6bff}
 #call.video #remote{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;object-fit:cover}
 #call.video #mine{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));width:104px;height:150px;object-fit:cover;z-index:2}
 #call:not(.video) video{position:absolute}
+button.day{border:0;font-family:inherit;color:#66718f}
+#acceptbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#2f6bff1f;font-size:13px}
+#acceptbtn{font:600 13px system-ui;border:0;border-radius:16px;background:#2f6bff;color:#fff;padding:8px 18px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -360,6 +363,7 @@ header .logo circle:first-of-type{stroke:#2f6bff}
 </form>
 <main id="list" hidden></main>
 <div id="emojis" hidden></div>
+<div id="acceptbar" hidden><span id="accepttext"></span><button id="acceptbtn">Add</button></div>
 <div id="replybar" hidden><span id="replytext"></span><button id="replyx" aria-label="Cancel reply">✕</button></div>
 <form id="send" hidden>
   <button type="button" id="emo" aria-label="Emojis">😊</button>
@@ -411,8 +415,8 @@ $("auth").onsubmit = async e => {
       const {user} = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(user, {displayName: name});
       await setDoc(doc(db, "users", user.uid), {name});
-      newUser = true;
       $("welcome").hidden = false;
+      if (list.className !== "chat") home();
     } else await signInWithEmailAndPassword(auth, email, pass);
   } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
 };
@@ -435,6 +439,8 @@ function addContact(other) {
     setDoc(doc(db, "users", a, "contacts", b), {at: serverTimestamp()}, {merge: true}).catch(() => {});
 }
 
+const accept = uid => setDoc(doc(db, "users", auth.currentUser.uid, "contacts", uid), {mine: true, at: serverTimestamp()}, {merge: true}).catch(fail);
+
 async function invite() {
   const url = location.origin + location.pathname + "?add=" + auth.currentUser.uid;
   try {
@@ -445,6 +451,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("acceptbar").hidden = true;
   $("detail").hidden = true;
   $("emojis").hidden = true;
   $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
@@ -489,7 +496,7 @@ onAuthStateChanged(auth, user => {
     if (invited && invited !== user.uid) {
       const id = invited; invited = null;
       history.replaceState(null, "", location.pathname);
-      getDoc(doc(db, "users", id)).then(d => d.data()?.name && openChat(id, d.data().name)).catch(fail);
+      getDoc(doc(db, "users", id)).then(d => { if (d.data()?.name) { accept(id); openChat(id, d.data().name); } }).catch(fail);
     }
   }
   else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = $("prof").hidden = $("bell").hidden = $("welcome").hidden = true; $("title").textContent = "Oya"; }
@@ -599,22 +606,26 @@ function market(gigs) {
       };
       box.tabIndex = 0; box.onclick = () => detail(d);
     });
+    if (latest.size >= size) el("button", "chip", "Load more posts").onclick = () => { size += 20; listen(); };
     search();
   };
-  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => { latest = snap; draw(); }, fail));
+  let size = 20, unsub;
+  const listen = () => { unsub?.(); unsub = onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(size)), snap => { latest = snap; draw(); }, fail); };
+  stops.push(() => unsub?.());
+  listen();
 }
 function search() {
   const term = $("find").value.toLowerCase();
   list.querySelectorAll(".row, .item").forEach(r => r.hidden = !r.textContent.toLowerCase().includes(term));
 }
 
-async function shrink(file) {
+async function shrink(file, max = 700, quality = 0.7) {
   const img = await createImageBitmap(file);
-  const k = Math.min(1, 700 / Math.max(img.width, img.height));
+  const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = img.width * k; c.height = img.height * k;
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.7);
+  return c.toDataURL("image/jpeg", quality);
 }
 
 $("sell").onsubmit = async e => {
@@ -625,7 +636,7 @@ $("sell").onsubmit = async e => {
     await addDoc(collection(db, "listings"), {
       kind, cat: $("cat").value,
       what: $("what").value.trim(), price: $("price").value.trim(), where: $("where").value.trim(),
-      photo: file ? await shrink(file) : "",
+      photo: file ? await shrink(file, 480, 0.65) : "",
       seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()
     });
     $("sell").reset(); $("sell").hidden = true;
@@ -711,7 +722,7 @@ $("story").onsubmit = async e => {
   button.disabled = true;
   try {
     const me = auth.currentUser.uid;
-    const post = {text, photo: file ? await shrink(file) : "", at: serverTimestamp()};
+    const post = {text, photo: file ? await shrink(file, 560, 0.65) : "", at: serverTimestamp()};
     await addDoc(statusOf(me), post);
     $("story").reset(); home("Vibes");
   } catch (x) { fail(x); }
@@ -761,6 +772,9 @@ function openChat(uid, name) {
   };
   chatId = idWith(uid);
   addContact(uid);
+  $("accepttext").textContent = `Add ${name}? They can then call you and see your Vibes.`;
+  $("acceptbtn").onclick = () => accept(uid);
+  stops.push(onSnapshot(doc(db, "users", auth.currentUser.uid, "contacts", uid), d => $("acceptbar").hidden = d.data()?.mine === true, () => {}));
   $("locbtn").onclick = () => shareLocation(idWith(uid));
   let presence = {}, isTyping = false;
   const header = () => {
@@ -788,7 +802,11 @@ function openChat(uid, name) {
   const draw = () => {
     if (!msgs) return;
     list.replaceChildren();
-    if (secure !== undefined) el("div", "day", secure ? "🔒 New messages are end-to-end encrypted" : "Not encrypted until you both set a recovery password");
+    if (secure !== undefined) {
+      const note = el("button", "day", secure ? "🔒 New messages are end-to-end encrypted" : stored ? "🔓 Not encrypted" : "🔓 Not encrypted · tap to turn on");
+      if (!stored) note.onclick = () => setupKeys(me, true);
+    }
+    if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
     let day = "";
     msgs.forEach(d => {
       const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
@@ -838,11 +856,14 @@ function openChat(uid, name) {
   keys.delete(id);
   const v0 = view;
   chatKey(id).then(k => { if (v0 === view) { secure = !!k; draw(); } }).catch(() => {});
-  stops.push(onSnapshot(query(messages(id), orderBy("at")), async snap => {
-    const turn = ++seq, got = await Promise.all(snap.docs.map(d => plain(id, d)));
+  let count = 50, older = false, unsub;
+  stops.push(() => unsub?.());
+  const listen = () => { unsub?.(); unsub = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(count)), async snap => {
+    const turn = ++seq, got = await Promise.all([...snap.docs].reverse().map(d => plain(id, d)));
     if (turn !== seq || v0 !== view) return;
     msgs = got; draw();
-    list.scrollTop = list.scrollHeight;
+    list.scrollTop = older ? 0 : list.scrollHeight;
+    older = false;
     const newest = msgs.at(-1);
     if (!newest || document.hidden) return;
     markRead(id, newest.data().at?.toMillis() ?? Date.now()); unread[uid] = 0; showBadges();
@@ -850,7 +871,8 @@ function openChat(uid, name) {
       lastSeen = newest.id;
       setDoc(metaRef(id, me), {read: serverTimestamp()}, {merge: true}).catch(() => {});
     }
-  }, fail));
+  }, fail); };
+  listen();
   stops.push(() => clearTimeout(timer));
   stops.push(onSnapshot(metaRef(id, uid), d => {
     const m = d.data() ?? {}, typing = m.typing?.toMillis() ?? 0;
@@ -870,12 +892,12 @@ async function dash() {
     const newest = (ref, n) => getDocs(query(ref, orderBy("at", "desc"), limit(n)));
     const people = await Promise.all([me, ...contacts].map(async id => {
       const [u, st, msg] = await Promise.all([getDoc(doc(db, "users", id)),
-        newest(statusOf(id), 10).catch(() => ({docs: []})), id === me ? null : newest(messages(idWith(id)), 1)]);
+        newest(statusOf(id), 5).catch(() => ({docs: []})), id === me ? null : newest(messages(idWith(id)), 1)]);
       const name = u.data()?.name, m = msg?.docs[0] ? (await plain(idWith(id), msg.docs[0])).data() : undefined;
       const vibes = st.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000).reverse().map(d => ({d, id, name}));
       return {id, name, m, vibes};
     }));
-    const posts = (await newest(collection(db, "listings"), 30)).docs.filter(d => !blocked.has(d.data().seller));
+    const posts = (await newest(collection(db, "listings"), 12)).docs.filter(d => !blocked.has(d.data().seller));
     if (v !== view) return;
     list.replaceChildren();
     const hero = el("div", "hero", "");
@@ -907,7 +929,7 @@ async function dash() {
       el("span", "av", p.name[0], row);
       const info = el("div", "info", "", row);
       el("b", "", p.name, info);
-      el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.text, info);
+      el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.loc ? "📍 Location" : p.m.text, info);
       row.onclick = () => openChat(p.id, p.name);
     });
     const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(10))).catch(() => ({docs: []}))).docs.map(d => d.data());
@@ -937,7 +959,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 23");
+    el("p", "note", "Oya version 24");
   } catch (e) { fail(e); }
 }
 
@@ -947,13 +969,20 @@ $("text").addEventListener("input", () => {
   setDoc(metaRef(chatId, auth.currentUser.uid), {typing: serverTimestamp()}, {merge: true}).catch(() => {});
 });
 
-const players = {};
+const players = {}, plainOk = new Set();
 let replyTo = null;
 function send(data, id = chatId) {
   const body = {...data, ...(id === chatId && replyTo ? {reply: replyTo} : {})};
   replyTo = null; $("replybar").hidden = true;
   return (async () => {
     const sealed = id.startsWith("g:") ? null : await seal(id, body);
+    if (!id.startsWith("g:")) {
+      if (!sealed && stored && !plainOk.has(id)) {
+        if (!confirm("This message will NOT be encrypted. Send it anyway?")) return;
+        plainOk.add(id);
+      }
+      accept(id.split("_").find(u => u !== auth.currentUser.uid));
+    }
     await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
   })().catch(fail);
 }
@@ -986,16 +1015,16 @@ function askPassword() {
     : "Create a recovery password, different from your login one. Write it down: we cannot reset it, and without it a new phone cannot read old chats.";
   $("lfresh").hidden = !stored; $("lpass").value = ""; $("lock").hidden = false;
 }
-async function setupKeys(uid) {
+async function setupKeys(uid, asked) {
   try {
     stored = (await getDoc(keyRef(uid))).data();
     const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
-    if (saved && saved.x === stored?.x) myKey = saved.key; else askPassword();
+    if (saved && saved.x === stored?.x) myKey = saved.key; else if (stored || asked) askPassword();
     return "";
   } catch (e) { return e.code || e.message; }
 }
 $("e2ebtn").onclick = async () => {
-  const error = await setupKeys(auth.currentUser.uid);
+  const error = await setupKeys(auth.currentUser.uid, true);
   if (error) return alert(error === "permission-denied" ? "Publish the latest Firebase rules, then try again." : "Could not open encryption: " + error);
   if (myKey && $("lock").hidden) alert("Encryption is already set up on this phone.");
   else $("profile").hidden = true;
@@ -1147,6 +1176,7 @@ const gathered = pc => new Promise(done => {
 function callFailed(c, e) {
   if (c !== call) return;
   endCall();
+  if (e.code === "permission-denied") return alert("You can call once they add you to their contacts or reply to you.");
   if (e.name === "NotAllowedError") return alert("Allow the microphone (and camera for video) in your browser's site settings, then try again.");
   alert("Call failed: " + (e.code || e.message));
 }
@@ -1500,9 +1530,9 @@ async function openGroup(gid, g) {
   };
   const names = Object.fromEntries(await Promise.all(g.members.map(async u => [u, await nameOf(u).catch(() => null)])));
   if (v !== view) return;
-  stops.push(onSnapshot(query(messages(id), orderBy("at")), snap => {
+  stops.push(onSnapshot(query(messages(id), orderBy("at", "desc"), limit(100)), snap => {
     list.replaceChildren();
-    snap.docs.filter(d => !blocked.has(d.data().from)).forEach(d => {
+    [...snap.docs].reverse().filter(d => !blocked.has(d.data().from)).forEach(d => {
       const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
       if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
@@ -1718,7 +1748,7 @@ $("flip").onclick = async () => {
 };
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
-$("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
+$("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
 $("bell").onclick = async () => {
   screen("Activity", false);
