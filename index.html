@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#lock,#newgroup,#qr,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -202,6 +202,27 @@ header .av{width:40px;height:40px;font-size:16px}
 .place{display:block;color:inherit;font-weight:700;padding:6px 0}
 .stars{font-size:13px;margin-top:4px}
 .rate{font:600 13px system-ui;background:none;border:1px solid #c5d4f5;border-radius:14px;color:#2f6bff;padding:4px 9px;margin-left:6px}
+.card{position:relative;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.card:active{transform:scale(.97)}
+.card:hover{box-shadow:0 8px 20px #0a123322}
+.media{height:130px;border-radius:12px;overflow:hidden;display:grid;place-items:center;font-size:44px;background:#2f6bff14}
+.media img{width:100%;height:100%;object-fit:cover;margin:0}
+.card .title{font-weight:700;margin-top:8px}
+.price{color:#2f6bff;font-weight:800;font-size:17px}
+.meta{font-size:12px;opacity:.65}
+.card .heart{position:absolute;top:14px;right:14px;margin:0;background:#fff;padding:4px 11px;font-size:17px}
+.card.gig{display:flex;gap:12px;padding:12px}
+.card.gig .media{width:64px;height:64px;font-size:28px;flex:none}
+.card.gig .title{margin-top:0;padding-right:46px}
+.empty{text-align:center;padding:44px 24px;color:#66718f;flex:none}
+.empty span{font-size:56px}
+#detail img{width:100%;max-height:45vh;object-fit:cover;border-radius:18px;flex:none}
+#fmore{display:flex;flex-direction:column;gap:10px}
+#fmore .grid{padding:0}
+.sheet:not([hidden]){animation:slide .22s ease both}
+@keyframes slide{from{opacity:0;transform:translateY(24px)}}
+.cardinfo{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet button.mini{border-radius:18px;color:inherit;text-align:left}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -242,7 +263,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
-  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -275,8 +296,9 @@ header .av{width:40px;height:40px;font-size:16px}
   <p>⚠️ Never pay for something you haven't seen.</p>
   <button id="go2">Get started</button>
 </div>
+<div id="detail" class="sheet" hidden></div>
 <div id="friend" class="sheet" hidden>
-  <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><button id="fclose">Back</button>
+  <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><div id="fmore"></div><button id="fclose">Back</button>
 </div>
 <form id="newgroup" class="sheet" hidden>
   <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
@@ -395,6 +417,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("detail").hidden = true;
   $("emojis").hidden = true;
   $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
   replyTo = null; $("replybar").hidden = $("friend").hidden = true;
@@ -511,7 +534,7 @@ function market(gigs) {
   $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
   $("photo").hidden = gigs;
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
-  let shelf = "All", cat = "All", latest, saved = savedIds();
+  let order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
   const cats = gigs ? ["Delivery", "Cleaning", "Tech", "Tutoring", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
   $("cat").replaceChildren(...cats.map(c => new Option(c)));
   if (!gigs) list.className = "shop";
@@ -528,21 +551,24 @@ function market(gigs) {
       return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller)
         && (cat === "All" || (m.cat ?? "Other") === cat) && (shelf !== "Saved" || saved.has(d.id)) && (shelf !== "Mine" || m.seller === auth.currentUser.uid);
     }).sort((a, b) => featured(b) - featured(a));
-    if (!posts.length) el("p", "note", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
+    el("button", "chip", "⇅ " + order, chips).onclick = () => { order = {Newest: "Price: low", "Price: low": "Price: high", "Price: high": "Newest"}[order]; draw(); };
+    if (order !== "Newest") posts.sort((x, y) => (order === "Price: low" ? 1 : -1) * (amount(x) - amount(y)));
+    if (!posts.length) empty(gigs ? "💼" : "🛍️", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
     posts.forEach(d => {
-      const m = d.data(), box = el("div", "item", ""), mine = m.seller === auth.currentUser.uid;
-      if (featured(d)) el("span", "tag", "⭐ Featured", box);
-      if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
-      el("div", "", m.what, box); el("b", "", m.price, box); el("div", "", m.where + " · " + m.name, box);
-      stars(box, m.seller, mine);
-      el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
-        mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
-      el("button", "heart", saved.has(d.id) ? "♥ Saved" : "♡ Save", box).onclick = () => {
+      const m = d.data(), box = el("div", gigs ? "item card gig" : "item card", "");
+      const media = el("div", "media", icons[m.cat] ?? "📦", box);
+      if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
+      const info = el("div", "cardinfo", "", box);
+      if (featured(d)) el("span", "tag", "⭐ Featured", info);
+      el("div", "title", m.what, info); el("div", "price", m.price, info);
+      el("div", "meta", `${m.where} · ${m.name} · ${ago(m)}`, info); el("div", "meta", m.cat ?? "Other", info);
+      el("button", "heart", saved.has(d.id) ? "♥" : "♡", box).onclick = e => {
+        e.stopPropagation();
         saved.has(d.id) ? saved.delete(d.id) : saved.add(d.id);
-        try { localStorage.setItem("saved-" + auth.currentUser.uid, JSON.stringify([...saved])); } catch (e) {}
+        try { localStorage.setItem("saved-" + auth.currentUser.uid, JSON.stringify([...saved])); } catch (x) {}
         draw();
       };
-      if (!mine) el("button", "link", "Report post", box).onclick = () => report(m.seller, d.id);
+      box.tabIndex = 0; box.onclick = () => detail(d);
     });
     search();
   };
@@ -717,12 +743,7 @@ function openChat(uid, name) {
     if (sub) el("small", "sub", sub, label);
   };
   $("title").className = "peer";
-  $("title").onclick = () => {
-    $("fphoto").hidden = !presence.photo?.startsWith("data:image/");
-    if (!$("fphoto").hidden) $("fphoto").src = presence.photo;
-    $("fname").textContent = name; $("fabout").textContent = presence.about || "Using Oya";
-    $("friend").hidden = false;
-  };
+  $("title").onclick = () => profile(uid, name);
   const wall = () => { try { return Number(localStorage.getItem("wall")) || 0; } catch (e) { return 0; } };
   list.dataset.wall = wall();
   $("wallbtn").onclick = () => {
@@ -858,7 +879,7 @@ async function dash() {
         const m = d.data(), card = el("button", "mini", "", grid);
         if (m.photo?.startsWith("data:image/")) el("img", "", "", card).src = m.photo;
         el("div", "", m.what, card); el("b", "", m.price, card);
-        card.onclick = () => home(tab);
+        card.onclick = () => detail(d);
       });
     }
   } catch (e) { fail(e); }
@@ -1539,6 +1560,55 @@ async function checkUpdate() {
 }
 document.addEventListener("visibilitychange", checkUpdate);
 setTimeout(checkUpdate, 3000);
+
+const icons = {Fashion: "👗", "Phones & tech": "📱", Home: "🏠", Food: "🍲", Services: "🛠️", Delivery: "🛵", Cleaning: "🧹", Tech: "💻", Tutoring: "📚", Events: "🎉"};
+function ago(m) {
+  const s = Math.max(0, (Date.now() - (m.at?.toMillis() ?? Date.now())) / 1000);
+  return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago";
+}
+function amount(d) {
+  const text = String(d.data().price).replace(/,/g, ""), found = text.match(/([\d.]+)\s*(k|m)?/i);
+  return found ? found[1] * ({k: 1e3, m: 1e6}[found[2]?.toLowerCase()] ?? 1) : 0;
+}
+function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", icon, box); el("p", "", text, box); }
+function detail(d) {
+  const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid;
+  box.replaceChildren();
+  if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
+  el("h2", "", m.what, box); el("div", "price", m.price, box);
+  el("p", "meta", `${m.cat ?? "Other"} · ${m.where} · ${ago(m)}`, box);
+  el("button", "", `👤 ${m.name} · View profile`, box).onclick = () => profile(m.seller, m.name);
+  stars(box, m.seller, mine);
+  if (!mine) el("button", "", m.kind === "gig" ? "Message poster" : "Message seller", box).onclick = () => openChat(m.seller, m.name);
+  if (!mine) el("button", "", "Report post", box).onclick = () => report(m.seller, d.id);
+  else el("button", "", "Remove post", box).onclick = () => confirm("Remove this post?") && deleteDoc(d.ref).then(() => box.hidden = true).catch(fail);
+  el("button", "", "Back", box).onclick = () => box.hidden = true;
+  box.hidden = false;
+}
+async function profile(uid, name) {
+  const me = auth.currentUser.uid, box = $("fmore");
+  $("detail").hidden = $("profile").hidden = $("fphoto").hidden = true;
+  $("fname").textContent = name; $("fabout").textContent = "Loading…";
+  box.replaceChildren(); $("friend").hidden = false;
+  try {
+    const [c, posts] = await Promise.all([card(uid), getDocs(query(collection(db, "listings"), where("seller", "==", uid), limit(20)))]);
+    if ($("fname").textContent !== name) return;
+    box.replaceChildren();
+    if (c.photo?.startsWith("data:image/")) { $("fphoto").src = c.photo; $("fphoto").hidden = false; }
+    $("fabout").textContent = c.about || "Using Oya";
+    stars(box, uid, uid === me);
+    if (uid !== me) el("button", "", "Message", box).onclick = () => openChat(uid, name);
+    el("b", "", `Posts (${posts.size})`, box);
+    const grid = el("div", "grid", "", box);
+    posts.docs.sort((a, b) => (b.data().at?.toMillis() ?? 0) - (a.data().at?.toMillis() ?? 0)).forEach(d => {
+      const m = d.data(), tile = el("button", "mini", "", grid);
+      if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
+      el("div", "", m.what, tile); el("div", "price", m.price, tile);
+      tile.type = "button"; tile.onclick = () => { $("friend").hidden = true; detail(d); };
+    });
+  } catch (e) { $("fabout").textContent = "Could not load this profile. Check your connection."; }
+}
+$("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
