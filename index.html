@@ -223,11 +223,23 @@ header .av{width:40px;height:40px;font-size:16px}
 @keyframes slide{from{opacity:0;transform:translateY(24px)}}
 .cardinfo{flex:1;min-width:0;overflow-wrap:anywhere}
 .sheet button.mini{border-radius:18px;color:inherit;text-align:left}
+.logo{width:30px;height:30px;stroke:none;vertical-align:-7px;margin-right:8px}
+header .logo path{fill:#fff}
+header .logo circle:first-of-type{stroke:#2f6bff}
+#splash{display:flex;align-items:center;justify-content:center}
+#splash .logo,#auth h1 .logo{width:64px;height:64px;vertical-align:-10px;margin-right:12px}
+#splash .logo path{fill:#fff}
+#splash .logo circle:first-of-type{stroke:#2f6bff}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px 8px;flex:none}
+.actions button{font:inherit;background:none;border:0;color:inherit;display:grid;justify-items:center;gap:6px}
+.actions span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:#2f6bff1a;color:#2f6bff}
+.event{display:flex;gap:12px;align-items:center;margin:0 12px 8px;padding:12px;border-radius:16px;border:1px solid #8aa2d033;background:none;color:inherit;font:inherit;text-align:left;flex:none}
+.event>span{font-size:22px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div id="splash">Oya</div>
+<div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
 <header>
   <button id="back" aria-label="Back" hidden>←</button>
   <b id="title">Oya</b>
@@ -307,7 +319,7 @@ header .av{width:40px;height:40px;font-size:16px}
 <div id="pick" class="sheet" hidden><b id="ptitle"></b><div id="targets"></div><button id="pclose2">Cancel</button></div>
 <div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
 <form id="auth">
-  <h1>Oya</h1><p>Chat, call and trade with your people.</p>
+  <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
   <input id="email" type="email" placeholder="Email" required>
   <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
@@ -470,6 +482,7 @@ onAuthStateChanged(auth, user => {
 function screen(title, inChat) {
   clear();
   $("title").textContent = title;
+  if (title === "Oya") $("title").insertAdjacentHTML("afterbegin", LOGO);
   $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = !inChat;
   nav.hidden = $("out").hidden = $("prof").hidden = $("bell").hidden = inChat;
   list.className = inChat ? "chat" : "";
@@ -852,6 +865,16 @@ async function dash() {
     const hero = el("div", "hero", "");
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
+    const actions = el("div", "actions", "");
+    const action = (icon, label, run) => {
+      const b = el("button", "", "", actions);
+      b.innerHTML = `<span><svg viewBox="0 0 24 24"><path d="${icon}"/></svg></span>`;
+      el("small", "", label, b); b.onclick = run;
+    };
+    action("M16 19a6 6 0 0 0-12 0M10 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM19 7v6M16 10h6", "Invite", invite);
+    action("M12 5v14M5 12h14", "Add vibe", composer);
+    action("M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0", "Sell", () => { home("Market"); $("sell").hidden = false; });
+    action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post gig", () => { home("Gigs"); $("sell").hidden = false; });
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
       const b = el("button", "story", "", stories);
@@ -871,6 +894,22 @@ async function dash() {
       el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.text, info);
       row.onclick = () => openChat(p.id, p.name);
     });
+    const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(10))).catch(() => ({docs: []}))).docs.map(d => d.data());
+    if (v !== view) return;
+    const events = [
+      ...calls.filter(m => !m.out && !m.answered).map(m => ({icon: "📞", text: `Missed call from ${m.name}`, m, run: () => home("Calls")})),
+      ...people.filter(p => p.id !== me && p.vibes.length).map(p => ({icon: "✨", text: `${p.name} shared a vibe`, m: p.vibes.at(-1).d.data(), run: () => play(p.vibes, 0)})),
+      ...posts.filter(d => d.data().seller !== me).slice(0, 3).map(d => ({icon: d.data().kind === "gig" ? "💼" : "🛍️", text: `${d.data().name} posted ${d.data().what}`, m: d.data(), run: () => detail(d)}))
+    ].sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 5);
+    el("h3", "", "Activity");
+    if (!events.length) el("p", "note", "Quiet for now. Invite friends to see what they share.");
+    events.forEach(x => {
+      const row = el("button", "event", "");
+      el("span", "", x.icon, row);
+      const info = el("div", "cardinfo", "", row);
+      el("div", "", x.text, info); el("div", "meta", ago(x.m), info);
+      row.onclick = x.run;
+    });
     for (const [kind, title, tab] of [["item", "Fresh in Market", "Market"], ["gig", "Latest gigs", "Gigs"]]) {
       el("h3", "", title);
       const grid = el("div", "grid", ""), some = posts.filter(d => (d.data().kind ?? "item") === kind).slice(0, 4);
@@ -882,6 +921,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
+    el("p", "note", "Oya version 22");
   } catch (e) { fail(e); }
 }
 
@@ -1609,6 +1649,8 @@ async function profile(uid, name) {
   } catch (e) { $("fabout").textContent = "Could not load this profile. Check your connection."; }
 }
 $("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
+
+const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>';
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
