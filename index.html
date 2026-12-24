@@ -191,6 +191,14 @@ header .av{width:40px;height:40px;font-size:16px}
 #qrbox{align-self:center;background:#fff;padding:14px;border-radius:16px;min-height:248px;min-width:248px}
 .fwd{font-size:11px;font-style:italic;opacity:.75}
 .who3{display:block;font-size:12px;color:#2f6bff}
+#send #emo{background:none;border:0;font-size:25px}
+#emojis{flex:none;border-top:1px solid #8aa2d044;padding:6px 8px}
+.etabs{display:flex;justify-content:space-around}
+.etabs button{background:none;border:0;border-bottom:3px solid transparent;font-size:20px;padding:6px 10px}
+.etabs .on{border-color:#2f6bff}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:190px;overflow:auto}
+.egrid button{background:none;border:0;font-size:27px;padding:6px 0}
+.msg .big{font-size:44px;line-height:1.2}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -231,7 +239,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
-  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -298,8 +306,10 @@ header .av{width:40px;height:40px;font-size:16px}
   <button>Post vibes</button>
 </form>
 <main id="list" hidden></main>
+<div id="emojis" hidden></div>
 <div id="replybar" hidden><span id="replytext"></span><button id="replyx" aria-label="Cancel reply">✕</button></div>
 <form id="send" hidden>
+  <button type="button" id="emo" aria-label="Emojis">😊</button>
   <button type="button" id="cam" aria-label="Send photo">📷</button>
   <input id="pic" type="file" accept="image/*" hidden>
   <input id="text" placeholder="Message" autocomplete="off" maxlength="2000">
@@ -382,6 +392,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("emojis").hidden = true;
   $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
   replyTo = null; $("replybar").hidden = $("friend").hidden = true;
   $("title").onclick = null; $("title").className = "";
@@ -736,7 +747,7 @@ function openChat(uid, name) {
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
       if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
-      else el("span", "", m.text, b);
+      else words(b, m.text);
       const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
       el("small", "", (m.enc ? "🔒 " : "") + (m.edited ? "edited · " : "") + time(m) + tick, b);
       const reacts = Object.values(m.react ?? {}).filter(Boolean);
@@ -897,7 +908,14 @@ async function setupKeys(uid) {
     stored = (await getDoc(keyRef(uid))).data();
     const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
     if (saved && saved.x === stored?.x) myKey = saved.key; else askPassword();
-  } catch (e) { console.warn(e); }
+    return "";
+  } catch (e) { return e.code || e.message; }
+}
+$("e2ebtn").onclick = async () => {
+  const error = await setupKeys(auth.currentUser.uid);
+  if (error) return alert(error === "permission-denied" ? "Publish the latest Firebase rules, then try again." : "Could not open encryption: " + error);
+  if (myKey && $("lock").hidden) alert("Encryption is already set up on this phone.");
+  else $("profile").hidden = true;
 }
 $("llater").onclick = () => $("lock").hidden = true;
 $("lfresh").onclick = () => { if (confirm("Old encrypted messages will become unreadable. Continue?")) { stored = null; askPassword(); } };
@@ -1377,7 +1395,7 @@ async function openGroup(gid, g) {
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
       if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; }
-      else el("span", "", m.text, b);
+      else words(b, m.text);
       el("small", "", time(m), b);
       b.onclick = () => {
         $("reacts").replaceChildren();
@@ -1430,6 +1448,38 @@ $("pdel").onclick = async () => {
     $("myav").hidden = $("pdel").hidden = true; $("ppic").value = "";
   } catch (e) { fail(e); }
 };
+
+function words(bubble, text = "") {
+  const only = /\p{Extended_Pictographic}/u.test(text) && /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\s]+$/u.test(text) && [...text].length <= 8;
+  el("span", only ? "big" : "", text, bubble);
+}
+const sets = {
+  "😀": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤫 😎 🤩 🥳 😏 😒 😔 😢 😭 😤 😡 🤯 😳 🥺 😱 😴",
+  "👍": "👍 👎 👏 🙌 🙏 🤝 👊 ✊ 🤞 ✌️ 🤟 👌 🤌 👋 💪 🫶 👀 🫡 🤦 🤷 💃 🕺",
+  "❤️": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💯 🔥 ✨ ⭐ 🎉 🎊 🎁 🎂 🌹",
+  "🍔": "🍔 🍟 🍕 🌭 🍗 🍛 🍚 🍲 🥘 🍜 🍞 🍌 🍉 🥭 🍍 ☕ 🥤 🍻",
+  "⚽": "⚽ 🏀 🏆 🎮 🎵 🎬 🚗 ✈️ 🏠 💼 💰 💸 📱 💻 📸 🌍 🇳🇬 🇬🇭 🇰🇪 🇿🇦"
+};
+function emojiPanel(tab) {
+  const panel = $("emojis");
+  panel.replaceChildren();
+  const tabs = el("div", "etabs", "", panel), grid = el("div", "egrid", "", panel);
+  for (const key in sets) {
+    const b = el("button", key === tab ? "on" : "", key, tabs);
+    b.type = "button"; b.onclick = () => emojiPanel(key);
+  }
+  for (const face of sets[tab].split(" ")) el("button", "", face, grid).onclick = () => {
+    const box = $("text"), at = box.selectionStart ?? box.value.length;
+    if (box.value.length + face.length > 2000) return;
+    box.setRangeText(face, at, box.selectionEnd ?? at, "end");
+    setGo("send");
+  };
+}
+$("emo").onclick = () => {
+  $("emojis").hidden = !$("emojis").hidden;
+  if (!$("emojis").hidden) { $("text").blur(); emojiPanel("😀"); }
+};
+$("text").addEventListener("focus", () => $("emojis").hidden = true);
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
