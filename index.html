@@ -235,6 +235,22 @@ header .logo circle:first-of-type{stroke:#2f6bff}
 .actions span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:#2f6bff1a;color:#2f6bff}
 .event{display:flex;gap:12px;align-items:center;margin:0 12px 8px;padding:12px;border-radius:16px;border:1px solid #8aa2d033;background:none;color:inherit;font:inherit;text-align:left;flex:none}
 .event>span{font-size:22px}
+#call{justify-content:space-between;padding:calc(48px + env(safe-area-inset-top,0px)) 16px calc(30px + env(safe-area-inset-bottom,0px))}
+.cinfo{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;z-index:1;text-shadow:0 1px 6px #0008;margin-top:6vh}
+.cinfo b{font-size:28px}
+.cbtns{display:flex;justify-content:center;gap:18px;z-index:1;width:100%}
+#call .cbtns button{background:none;border:0;padding:0;color:#fff;display:grid;justify-items:center;gap:8px}
+#call .cbtns span{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#ffffff2e;backdrop-filter:blur(8px)}
+#call .cbtns svg{width:28px;height:28px}
+.cbtns small{font-size:13px}
+#call .cbtns .off span{background:#fff;color:#0a1233}
+#call .cbtns #hang{background:none}
+#call .cbtns #hang span{background:#e5342b}
+#call .cbtns #hang svg{transform:rotate(135deg)}
+#call .cbtns #answer span{background:#22c55e;animation:halo 1.4s infinite}
+#call.video #remote{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;object-fit:cover}
+#call.video #mine{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));width:104px;height:150px;object-fit:cover;z-index:2}
+#call:not(.video) video{position:absolute}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -252,9 +268,9 @@ header .logo circle:first-of-type{stroke:#2f6bff}
 </header>
 <nav hidden><button data-t="Home"><i><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg></i>Home</button><button data-t="Chats"><i><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></i>Chats</button><button data-t="Market"><i><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg></i>Market</button><button data-t="Gigs"><i><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg></i>Gigs</button><button data-t="Calls"><i><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></i>Calls</button></nav>
 <div id="call" hidden>
-  <span id="callav"></span><b id="who"></b><p id="state" aria-live="polite"></p>
   <video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
-  <button id="answer">Answer</button><button id="hang">End call</button>
+  <section class="cinfo"><span id="callav"></span><b id="who"></b><p id="state" aria-live="polite"></p></section>
+  <section class="cbtns"><button id="mute"></button><button id="camoff"></button><button id="flip"></button><button id="hang"></button><button id="answer"></button></section>
 </div>
 <div id="menu" class="sheet" hidden>
   <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
@@ -451,7 +467,7 @@ onAuthStateChanged(auth, user => {
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
   stopPrefs?.(); stopPrefs = null; prefs = {};
   stopContacts?.(); stopContacts = null;
-  Object.values(watchers).forEach(stop => stop()); watchers = {}; unread = {}; showBadges();
+  Object.values(watchers).forEach(stop => stop()); watchers = {}; unread = {}; missed = 0; showBadges();
   if (user) {
     keyReady = setupKeys(user.uid);
     listenForCalls(user);
@@ -921,7 +937,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 22");
+    el("p", "note", "Oya version 23");
   } catch (e) { fail(e); }
 }
 
@@ -1085,6 +1101,9 @@ function showCall(name, state, incoming) {
   $("call").classList.toggle("video", !!call?.video);
   $("who").textContent = name; $("callav").textContent = name[0].toUpperCase(); $("state").textContent = state;
   $("answer").hidden = !incoming; $("call").hidden = false;
+  $("mute").hidden = $("camoff").hidden = $("flip").hidden = true;
+  face("mute", "mic", "Mute"); face("camoff", "vidbtn", "Camera off"); face("flip", "flip", "Flip");
+  face("answer", "callbtn", "Answer"); face("hang", "callbtn", incoming ? "Decline" : "End");
 }
 
 function endCall(remove = true) {
@@ -1103,6 +1122,7 @@ async function connect(c) {
   const mic = await navigator.mediaDevices.getUserMedia({audio: true, video: c.video ? {facingMode: "user", width: {ideal: 480}} : false});
   if (c !== call) { mic.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
   c.mic = mic;
+  $("mute").hidden = false; $("camoff").hidden = $("flip").hidden = !c.video;
   if (c.video) $("mine").srcObject = mic;
   c.pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
   mic.getTracks().forEach(t => c.pc.addTrack(t, mic));
@@ -1288,6 +1308,7 @@ setTheme(savedTheme);
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 const ICONS = {
+  flip: "M4 12a8 8 0 0 1 14-5l2 2V4M20 12a8 8 0 0 1-14 5l-2-2v5",
   bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4",
   back: "M19 12H5M11 6l-6 6 6 6", more: "M12 5h.01M12 12h.01M12 19h.01",
   prof: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0", callbtn: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
@@ -1311,10 +1332,15 @@ function span(seconds) {
 }
 function callLog() {
   const log = collection(db, "users", auth.currentUser.uid, "history");
-  stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => {
+  let only = "All", latest;
+  markRead("calls", Date.now()); missed = 0; showBadges();
+  const draw = () => {
     list.replaceChildren();
-    if (snap.empty) return el("p", "note", "No calls yet. Open a chat and tap the phone icon.");
-    snap.forEach(d => {
+    const chips = el("div", "chips", "");
+    for (const c of ["All", "Missed"]) el("button", c === only ? "chip on" : "chip", c, chips).onclick = () => { only = c; draw(); };
+    const docs = latest.docs.filter(d => only === "All" || (!d.data().out && !d.data().answered));
+    if (!docs.length) return empty("📞", only === "All" ? "No calls yet. Open a chat and tap the phone icon." : "No missed calls.");
+    docs.forEach(d => {
       const m = d.data(), row = el("button", "row", ""), missed = !m.out && !m.answered;
       el("span", "av", (m.name || "?")[0].toUpperCase(), row);
       const info = el("div", "info", "", row);
@@ -1325,10 +1351,11 @@ function callLog() {
       row.onclick = () => startCall(m.other, m.name, !!m.video);
     });
     el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
-  }, fail));
+  };
+  stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => { latest = snap; draw(); }, fail));
 }
 
-let unread = {}, watchers = {}, stopContacts = null;
+let missed = 0, unread = {}, watchers = {}, stopContacts = null;
 function tone(notes, seconds) {
   const rate = 8000, n = rate * seconds, v = new DataView(new ArrayBuffer(44 + n * 2));
   const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
@@ -1361,7 +1388,10 @@ function showBadges() {
   const tab = nav.querySelector('[data-t="Chats"]');
   const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
   const total = Object.values(unread).reduce((a, b) => a + b, 0);
-  $("bell").classList.toggle("new", total > 0);
+  $("bell").classList.toggle("new", total + missed > 0);
+  const phone = nav.querySelector('[data-t="Calls"]');
+  const count = phone.querySelector(".badge") ?? el("span", "badge", "", phone);
+  count.textContent = label(missed); count.hidden = !missed;
   mark.textContent = label(total); mark.hidden = !total;
   list.querySelectorAll(".row[data-uid]").forEach(row => {
     const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
@@ -1369,6 +1399,11 @@ function showBadges() {
   });
 }
 function watchUnread(me) {
+  watchers.calls = onSnapshot(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(20)), snap => {
+    const since = lastRead("calls");
+    missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
+    showBadges();
+  }, () => {});
   stopContacts = onSnapshot(contactsOf(me), contacts => contacts.docs.forEach(({id: uid}) => {
     if (watchers[uid]) return;
     const id = idWith(uid);
@@ -1651,6 +1686,36 @@ async function profile(uid, name) {
 $("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
 
 const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>';
+
+function face(id, icon, label) { $(id).innerHTML = `<span>${svg(icon)}</span><small>${label}</small>`; }
+$("mute").onclick = () => {
+  const track = call?.mic?.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  face("mute", "mic", track.enabled ? "Mute" : "Unmute"); $("mute").classList.toggle("off", !track.enabled);
+};
+$("camoff").onclick = () => {
+  const track = call?.mic?.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  face("camoff", "vidbtn", track.enabled ? "Camera off" : "Camera on"); $("camoff").classList.toggle("off", !track.enabled);
+};
+$("flip").onclick = async () => {
+  const c = call, old = c?.mic?.getVideoTracks()[0];
+  if (!old || c.flipping) return;
+  c.flipping = true;
+  const side = c.side === "environment" ? "user" : "environment";
+  old.stop();
+  try {
+    const next = (await navigator.mediaDevices.getUserMedia({video: {facingMode: side}})).getVideoTracks()[0];
+    if (c !== call) next.stop();
+    else {
+      await c.pc.getSenders().find(x => x.track?.kind === "video")?.replaceTrack(next);
+      c.mic.removeTrack(old); c.mic.addTrack(next); c.side = side; $("mine").srcObject = c.mic;
+    }
+  } catch (e) { alert("Could not switch camera. Tap Flip to try again."); }
+  c.flipping = false;
+};
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
