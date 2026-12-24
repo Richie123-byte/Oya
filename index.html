@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#newgroup,#qr,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#lock,#newgroup,#qr,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -220,6 +220,11 @@ header .av{width:40px;height:40px;font-size:16px}
   <input id="delpass" type="password" placeholder="Your password" required>
   <button>Delete my account</button><button type="button" id="delno">Cancel</button>
 </form>
+<form id="lock" class="sheet" hidden>
+  <h2 id="ltitle"></h2><p id="ltext"></p>
+  <input id="lpass" type="password" minlength="8" placeholder="Recovery password (8+ characters)" autocomplete="off" required>
+  <button>Continue</button><button type="button" id="lfresh">Forgot it? Start fresh</button><button type="button" id="llater">Later</button>
+</form>
 <form id="profile" class="sheet" hidden>
   <h2>My profile</h2><img id="myav" alt="Your photo" hidden>
   <input id="pname" placeholder="Name" maxlength="40" required>
@@ -305,7 +310,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
   reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -392,12 +397,14 @@ function clear() {
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
   $("splash").hidden = true;
+  myKey = null; keys.clear(); $("lock").hidden = true;
   stopRinging?.(); stopRinging = null; endCall();
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
   stopPrefs?.(); stopPrefs = null; prefs = {};
   stopContacts?.(); stopContacts = null;
   Object.values(watchers).forEach(stop => stop()); watchers = {}; unread = {}; showBadges();
   if (user) {
+    keyReady = setupKeys(user.uid);
     listenForCalls(user);
     watchUnread(user.uid);
     $("admin").hidden = true;
@@ -471,8 +478,8 @@ function home(tab = "Home") {
         if (c.about && last.textContent === "Tap to chat") last.textContent = c.about;
         if (!prefs.hideSeen && seenText(c) === "online") av.classList.add("on");
       });
-      rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), s => {
-        const m = s.docs[0]?.data();
+      rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), async s => {
+        const m = s.docs[0] && (await plain(idWith(d.id), s.docs[0])).data();
         if (!m) return;
         last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.text;
         at.textContent = time(m);
@@ -711,10 +718,11 @@ function openChat(uid, name) {
   const tick = setInterval(header, 30000);
   stops.push(() => clearInterval(tick));
   const id = chatId, me = auth.currentUser.uid;
-  let msgs, readAt = 0, lastTyping, lastSeen, timer;
+  let msgs, secure, seq = 0, readAt = 0, lastTyping, lastSeen, timer;
   const draw = () => {
     if (!msgs) return;
     list.replaceChildren();
+    if (secure !== undefined) el("div", "day", secure ? "🔒 New messages are end-to-end encrypted" : "Not encrypted until you both set a recovery password");
     let day = "";
     msgs.forEach(d => {
       const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
@@ -730,7 +738,7 @@ function openChat(uid, name) {
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
       else el("span", "", m.text, b);
       const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
-      el("small", "", (m.edited ? "edited · " : "") + time(m) + tick, b);
+      el("small", "", (m.enc ? "🔒 " : "") + (m.edited ? "edited · " : "") + time(m) + tick, b);
       const reacts = Object.values(m.react ?? {}).filter(Boolean);
       if (reacts.length) el("span", "react", reacts.join(""), b);
       b.onclick = e => {
@@ -746,19 +754,27 @@ function openChat(uid, name) {
           $("msgmenu").hidden = true;
           updateDoc(d.ref, {["react." + me]: m.react?.[me] === r ? "" : r}).catch(fail);
         };
-        $("medit").hidden = !mine || !m.text; $("mdel").hidden = !mine;
+        $("medit").hidden = !mine || !m.text || m.locked; $("mdel").hidden = !mine;
         $("medit").onclick = () => {
           $("msgmenu").hidden = true;
           const text = prompt("Edit message", m.text)?.trim().slice(0, 2000);
-          if (text && text !== m.text) updateDoc(d.ref, {text, edited: true}).catch(fail);
+          if (text && text !== m.text) {
+            if (!m.enc) updateDoc(d.ref, {text, edited: true}).catch(fail);
+            else seal(id, {text, reply: m.reply, forwarded: m.forwarded}).then(x => x && updateDoc(d.ref, {...x, edited: true})).catch(fail);
+          }
         };
         $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
         $("msgmenu").hidden = false;
       };
     });
   };
-  stops.push(onSnapshot(query(messages(id), orderBy("at")), snap => {
-    msgs = snap.docs; draw();
+  keys.delete(id);
+  const v0 = view;
+  chatKey(id).then(k => { if (v0 === view) { secure = !!k; draw(); } }).catch(() => {});
+  stops.push(onSnapshot(query(messages(id), orderBy("at")), async snap => {
+    const turn = ++seq, got = await Promise.all(snap.docs.map(d => plain(id, d)));
+    if (turn !== seq || v0 !== view) return;
+    msgs = got; draw();
     list.scrollTop = list.scrollHeight;
     const newest = msgs.at(-1);
     if (!newest || document.hidden) return;
@@ -788,7 +804,7 @@ async function dash() {
     const people = await Promise.all([me, ...contacts].map(async id => {
       const [u, st, msg] = await Promise.all([getDoc(doc(db, "users", id)),
         newest(statusOf(id), 10).catch(() => ({docs: []})), id === me ? null : newest(messages(idWith(id)), 1)]);
-      const name = u.data()?.name, m = msg?.docs[0]?.data();
+      const name = u.data()?.name, m = msg?.docs[0] ? (await plain(idWith(id), msg.docs[0])).data() : undefined;
       const vibes = st.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000).reverse().map(d => ({d, id, name}));
       return {id, name, m, vibes};
     }));
@@ -840,9 +856,100 @@ $("text").addEventListener("input", () => {
 const players = {};
 let replyTo = null;
 function send(data, id = chatId) {
-  const reply = id === chatId && replyTo ? {reply: replyTo} : {};
+  const body = {...data, ...(id === chatId && replyTo ? {reply: replyTo} : {})};
   replyTo = null; $("replybar").hidden = true;
-  return addDoc(messages(id), {...data, ...reply, from: auth.currentUser.uid, at: serverTimestamp()}).catch(fail);
+  return (async () => {
+    const sealed = id.startsWith("g:") ? null : await seal(id, body);
+    await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
+  })().catch(fail);
+}
+let myKey = null, keyReady = Promise.resolve(), stored;
+const keys = new Map(), curve = {name: "ECDH", namedCurve: "P-256"};
+const keyRef = uid => doc(db, "users", uid, "private", "key");
+function vault(mode, job) {
+  return new Promise((done, no) => {
+    const db1 = indexedDB.open("oya-keys", 1);
+    db1.onupgradeneeded = () => db1.result.createObjectStore("keys");
+    db1.onerror = () => no(db1.error);
+    db1.onsuccess = () => {
+      const req = job(db1.result.transaction("keys", mode).objectStore("keys"));
+      req.onsuccess = () => done(req.result); req.onerror = () => no(req.error);
+    };
+  });
+}
+async function passKey(password, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+async function keep(uid, jwk, x) {
+  myKey = await crypto.subtle.importKey("jwk", jwk, curve, false, ["deriveKey"]);
+  keys.clear();
+  await vault("readwrite", store => store.put({key: myKey, x}, uid)).catch(() => {});
+}
+function askPassword() {
+  $("ltitle").textContent = stored ? "Unlock your chats" : "Protect your chats";
+  $("ltext").textContent = stored ? "Enter your recovery password to read encrypted chats on this device."
+    : "Create a recovery password, different from your login one. Write it down: we cannot reset it, and without it a new phone cannot read old chats.";
+  $("lfresh").hidden = !stored; $("lpass").value = ""; $("lock").hidden = false;
+}
+async function setupKeys(uid) {
+  try {
+    stored = (await getDoc(keyRef(uid))).data();
+    const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
+    if (saved && saved.x === stored?.x) myKey = saved.key; else askPassword();
+  } catch (e) { console.warn(e); }
+}
+$("llater").onclick = () => $("lock").hidden = true;
+$("lfresh").onclick = () => { if (confirm("Old encrypted messages will become unreadable. Continue?")) { stored = null; askPassword(); } };
+$("lock").onsubmit = async e => {
+  e.preventDefault();
+  const uid = auth.currentUser.uid, password = $("lpass").value, button = e.submitter;
+  button.disabled = true;
+  try {
+    if (stored) {
+      const raw = await crypto.subtle.decrypt({name: "AES-GCM", iv: stored.iv.toUint8Array()}, await passKey(password, stored.salt.toUint8Array()), stored.data.toUint8Array());
+      await keep(uid, JSON.parse(new TextDecoder().decode(raw)), stored.x);
+    } else {
+      const pair = await crypto.subtle.generateKey(curve, true, ["deriveKey"]);
+      const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey), pub = await crypto.subtle.exportKey("jwk", pair.publicKey);
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({name: "AES-GCM", iv}, await passKey(password, salt), new TextEncoder().encode(JSON.stringify(jwk)));
+      await setDoc(keyRef(uid), {salt: Bytes.fromUint8Array(salt), iv: Bytes.fromUint8Array(iv), data: Bytes.fromUint8Array(new Uint8Array(data)), x: pub.x});
+      await setDoc(doc(db, "users", uid), {pub}, {merge: true});
+      await keep(uid, jwk, pub.x);
+    }
+    $("lock").hidden = true; home("Chats");
+  } catch (x) { alert(x.name === "OperationError" ? "Wrong recovery password." : "Could not set up encryption: " + (x.code || x.message)); }
+  button.disabled = false;
+};
+async function chatKey(chat) {
+  await keyReady;
+  if (!myKey) return null;
+  if (!keys.has(chat)) {
+    const peer = chat.split("_").find(u => u !== auth.currentUser.uid);
+    const pub = (await getDoc(doc(db, "users", peer))).data()?.pub;
+    if (!pub) return null;
+    const theirs = await crypto.subtle.importKey("jwk", pub, curve, false, []);
+    keys.set(chat, await crypto.subtle.deriveKey({name: "ECDH", public: theirs}, myKey, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]));
+  }
+  return keys.get(chat);
+}
+async function seal(chat, body) {
+  const key = await chatKey(chat);
+  if (!key) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(body)));
+  return {enc: Bytes.fromUint8Array(new Uint8Array(enc)), iv: Bytes.fromUint8Array(iv)};
+}
+async function plain(chat, d) {
+  let m = d.data();
+  if (m.enc) {
+    try {
+      const raw = await crypto.subtle.decrypt({name: "AES-GCM", iv: m.iv.toUint8Array()}, await chatKey(chat), m.enc.toUint8Array());
+      m = {...m, ...JSON.parse(new TextDecoder().decode(raw))};
+    } catch (e) { m = {...m, text: "🔒 Encrypted message", locked: true}; }
+  }
+  return {id: d.id, ref: d.ref, data: () => m};
 }
 $("replyx").onclick = () => { replyTo = null; $("replybar").hidden = true; };
 $("fclose").onclick = () => $("friend").hidden = true;
@@ -1026,6 +1133,7 @@ $("del").onsubmit = async e => {
       await wipe(query(messages("g:" + g.id), where("from", "==", me)));
       await updateDoc(g.ref, {members: arrayRemove(me)});
     }
+    await deleteDoc(keyRef(me));
     await wipe(contactsOf(me));
     await wipe(collection(db, "users", me, "history"));
     await wipe(collection(db, "users", me, "blocked"));
