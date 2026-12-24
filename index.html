@@ -199,6 +199,9 @@ header .av{width:40px;height:40px;font-size:16px}
 .egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:190px;overflow:auto}
 .egrid button{background:none;border:0;font-size:27px;padding:6px 0}
 .msg .big{font-size:44px;line-height:1.2}
+.place{display:block;color:inherit;font-weight:700;padding:6px 0}
+.stars{font-size:13px;margin-top:4px}
+.rate{font:600 13px system-ui;background:none;border:1px solid #c5d4f5;border-radius:14px;color:#2f6bff;padding:4px 9px;margin-left:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -221,7 +224,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <button id="answer">Answer</button><button id="hang">End call</button>
 </div>
 <div id="menu" class="sheet" hidden>
-  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
 </div>
 <form id="del" class="sheet" hidden>
   <p>This permanently deletes your account, your posts and messages you sent.</p>
@@ -279,7 +282,7 @@ header .av{width:40px;height:40px;font-size:16px}
   <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
   <button>Create group</button><button type="button" id="gclose">Cancel</button>
 </form>
-<div id="pick" class="sheet" hidden><b>Forward to</b><div id="targets"></div><button id="pclose2">Cancel</button></div>
+<div id="pick" class="sheet" hidden><b id="ptitle"></b><div id="targets"></div><button id="pclose2">Cancel</button></div>
 <div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
 <form id="auth">
   <h1>Oya</h1><p>Chat, call and trade with your people.</p>
@@ -320,7 +323,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
   reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+import {getFirestore,arrayUnion,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -492,7 +495,7 @@ function home(tab = "Home") {
       rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), async s => {
         const m = s.docs[0] && (await plain(idWith(d.id), s.docs[0])).data();
         if (!m) return;
-        last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.text;
+        last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.loc ? "📍 Location" : m.text;
         at.textContent = time(m);
         row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
       }, fail));
@@ -531,6 +534,7 @@ function market(gigs) {
       if (featured(d)) el("span", "tag", "⭐ Featured", box);
       if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
       el("div", "", m.what, box); el("b", "", m.price, box); el("div", "", m.where + " · " + m.name, box);
+      stars(box, m.seller, mine);
       el("button", "act", mine ? "Remove" : gigs ? "Message poster" : "Message seller", box).onclick = () =>
         mine ? deleteDoc(d.ref).catch(fail) : openChat(m.seller, m.name);
       el("button", "heart", saved.has(d.id) ? "♥ Saved" : "♡ Save", box).onclick = () => {
@@ -702,6 +706,7 @@ function openChat(uid, name) {
   };
   chatId = idWith(uid);
   addContact(uid);
+  $("locbtn").onclick = () => shareLocation(idWith(uid));
   let presence = {}, isTyping = false;
   const header = () => {
     $("title").textContent = "";
@@ -745,7 +750,8 @@ function openChat(uid, name) {
         el("b", "", m.reply.from === me ? "You" : name, quote); el("div", "", m.reply.text, quote);
       }
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
-      if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      if (m.loc) place(b, m.loc);
+      else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
       else words(b, m.text);
       const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
@@ -756,7 +762,7 @@ function openChat(uid, name) {
         $("mreply").hidden = false; $("mfwd").onclick = () => forward(m);
         $("mreply").onclick = () => {
           $("msgmenu").hidden = true;
-          replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : "📷 Photo")).slice(0, 120)};
+          replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : m.loc ? "📍 Location" : "📷 Photo")).slice(0, 120)};
           $("replytext").textContent = "Replying: " + replyTo.text;
           $("replybar").hidden = false; $("text").focus();
         };
@@ -1145,6 +1151,7 @@ $("del").onsubmit = async e => {
     await wipe(query(collection(db, "listings"), where("seller", "==", me)));
     const ids = new Set([...(await getDocs(contactsOf(me))).docs.map(d => d.id), ...blocked]);
     for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
+    for (const id of ids) await deleteDoc(doc(db, "users", id, "ratings", me)).catch(() => {});
     for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
     await deleteDoc(doc(db, "users", me, "card", "info"));
     for (const g of (await getDocs(myGroups())).docs) {
@@ -1382,8 +1389,18 @@ async function openGroup(gid, g) {
   $("callbtn").hidden = $("vidbtn").hidden = true;
   chatId = "g:" + gid;
   const me = auth.currentUser.uid, v = view, id = chatId;
-  $("more").onclick = () => {
-    if (confirm("Leave this group?")) updateDoc(doc(db, "groups", gid), {members: arrayRemove(me)}).then(() => home("Groups")).catch(fail);
+  $("more").onclick = async () => {
+    const ref = doc(db, "groups", gid);
+    $("ptitle").textContent = g.name; $("targets").replaceChildren();
+    const option = (label, run) => el("button", "", label, $("targets")).onclick = () => { $("pick").hidden = true; run(); };
+    option("📍 Share my location", () => shareLocation("g:" + gid));
+    option("Leave group", () => confirm("Leave this group?") && updateDoc(ref, {members: arrayRemove(me)}).then(() => home("Groups")).catch(fail));
+    $("pick").hidden = false;
+    if (g.owner !== me) return;
+    try {
+      (await people()).filter(p => !g.members.includes(p.id)).forEach(p => option("Add " + p.name, () =>
+        updateDoc(ref, {members: arrayUnion(p.id)}).then(() => { g.members.push(p.id); alert(p.name + " added."); openGroup(gid, g); }).catch(fail)));
+    } catch (e) { fail(e); }
   };
   const names = Object.fromEntries(await Promise.all(g.members.map(async u => [u, await nameOf(u).catch(() => null)])));
   if (v !== view) return;
@@ -1393,7 +1410,8 @@ async function openGroup(gid, g) {
       const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
       if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
-      if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      if (m.loc) place(b, m.loc);
+      else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
       else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; }
       else words(b, m.text);
       el("small", "", time(m), b);
@@ -1414,8 +1432,8 @@ async function forward(m) {
   try {
     const [friends, mine] = await Promise.all([people(), getDocs(myGroups())]);
     const data = {forwarded: true};
-    for (const k of ["text", "photo", "audio", "secs"]) if (m[k]) data[k] = m[k];
-    $("targets").replaceChildren();
+    for (const k of ["text", "photo", "audio", "secs", "loc"]) if (m[k]) data[k] = m[k];
+    $("ptitle").textContent = "Forward to"; $("targets").replaceChildren();
     const all = [...friends.map(p => [idWith(p.id), p.name]), ...mine.docs.map(d => ["g:" + d.id, "👥 " + d.data().name])];
     all.forEach(([to, name]) => el("button", "", name, $("targets")).onclick = () => {
       send(data, to); $("pick").hidden = true; alert("Forwarded.");
@@ -1480,6 +1498,32 @@ $("emo").onclick = () => {
   if (!$("emojis").hidden) { $("text").blur(); emojiPanel("😀"); }
 };
 $("text").addEventListener("focus", () => $("emojis").hidden = true);
+
+function place(bubble, {lat, lng}) {
+  const link = el("a", "place", "📍 Location · Open map", bubble);
+  link.href = `https://www.google.com/maps?q=${Number(lat)},${Number(lng)}`; link.target = "_blank"; link.rel = "noopener";
+  link.onclick = e => e.stopPropagation();
+}
+function shareLocation(chat) {
+  $("menu").hidden = true;
+  if (!confirm("Send where you are now to this chat?")) return;
+  navigator.geolocation.getCurrentPosition(p => send({loc: {lat: p.coords.latitude, lng: p.coords.longitude}}, chat),
+    () => alert("Allow location access in your browser's site settings, then try again."), {enableHighAccuracy: true, timeout: 15000});
+}
+async function stars(box, seller, mine) {
+  const row = el("div", "stars", "", box);
+  try {
+    const scores = (await getDocs(collection(db, "users", seller, "ratings"))).docs.map(d => d.data().stars);
+    row.textContent = scores.length ? `⭐ ${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)} (${scores.length})` : "No ratings yet";
+    if (mine) return;
+    el("button", "rate", "Rate", row).onclick = () => {
+      row.replaceChildren();
+      for (let n = 1; n <= 5; n++) el("button", "rate", n + "★", row).onclick = () =>
+        setDoc(doc(db, "users", seller, "ratings", auth.currentUser.uid), {stars: n, at: serverTimestamp()})
+          .then(() => row.textContent = "You rated " + n + "★").catch(fail);
+    };
+  } catch (e) { row.remove(); }
+}
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; if (newUser) setUpProfile(); try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
