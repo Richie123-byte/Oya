@@ -333,7 +333,7 @@ main>.act{padding:12px 16px;font-size:14px}
   <input id="pabout" placeholder="About you" maxlength="100">
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
-  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -351,7 +351,7 @@ main>.act{padding:12px 16px;font-size:14px}
   <label><input type="checkbox" id="preads">Send read receipts</label>
   <label><input type="checkbox" id="pseen">Show when I am online and last seen</label>
   <b>Blocked people</b><div id="blist"></div>
-  <a href="privacy.html">Privacy policy</a>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
   <button>Save</button><button type="button" id="pvclose">Cancel</button>
   <button type="button" id="pvdel">Delete account</button>
 </form>
@@ -391,7 +391,7 @@ main>.act{padding:12px 16px;font-size:14px}
     <p>Oya brings your conversations, a marketplace and opportunities into one place, so a chat can become a sale and a skill can become a job.</p></section>
   <section class="why last"><h2>Your journey starts here.</h2>
     <p>Join Oya and be one of the first in its community.</p><button id="introend">Get Started</button></section>
-  <a href="privacy.html">Privacy policy</a>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
 </div>
 </div>
 <form id="auth">
@@ -403,8 +403,9 @@ main>.act{padding:12px 16px;font-size:14px}
   <button name="up">Create account</button>
   <button type="button" id="forgot">Forgot password?</button>
   <p id="err" role="alert"></p>
+  <small>By creating an account you agree to the Terms and Privacy policy, and confirm you are 13 or older.</small>
   <button type="button" id="about2">About Oya</button>
-  <a href="privacy.html">Privacy policy</a>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
 </form>
 <form id="sell" hidden>
   <input id="what" placeholder="What are you selling?" required maxlength="80">
@@ -530,7 +531,7 @@ function clear() {
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
   $("splash").hidden = true;
-  if (user || introSeen()) $("intro").hidden = true; else openIntro();
+  if (introSeen()) $("intro").hidden = true; else openIntro();
   myKey = null; keys.clear(); $("lock").hidden = true;
   stopRinging?.(); stopRinging = null; endCall();
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
@@ -1039,7 +1040,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 27");
+    el("p", "note", "Oya version 30");
   } catch (e) { fail(e); }
 }
 
@@ -1862,16 +1863,16 @@ $("flip").onclick = async () => {
   c.flipping = false;
 };
 
-function introSeen() { try { return !!localStorage.getItem("seenIntro"); } catch (e) { return false; } }
+function introSeen() { try { return !!localStorage.getItem("seenIntro2"); } catch (e) { return false; } }
 function openIntro() {
   const inside = !!auth.currentUser;
   $("intrologo").innerHTML = LOGO + "Oya";
-  $("introstart").textContent = $("introend").textContent = inside ? "Back to Oya" : "Get Started";
+  $("introstart").textContent = $("introend").textContent = inside ? "Continue to Oya" : "Get Started";
   $("introin").hidden = inside; $("introskip").textContent = inside ? "Close" : "Skip";
   $("profile").hidden = true; $("intro").hidden = false; $("intro").scrollTop = 0;
 }
 function closeIntro(field) {
-  try { localStorage.setItem("seenIntro", "1"); } catch (e) {}
+  try { localStorage.setItem("seenIntro2", "1"); } catch (e) {}
   $("intro").hidden = true;
   if (field && !auth.currentUser) $(field).focus();
 }
