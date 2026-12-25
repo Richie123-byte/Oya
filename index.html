@@ -225,11 +225,9 @@ header .av{width:40px;height:40px;font-size:16px}
 .sheet button.mini{border-radius:18px;color:inherit;text-align:left}
 .logo{width:30px;height:30px;stroke:none;vertical-align:-7px;margin-right:8px}
 header .logo path{fill:#fff}
-header .logo circle:first-of-type{stroke:#2f6bff}
 #splash{display:flex;align-items:center;justify-content:center}
 #splash .logo,#auth h1 .logo{width:64px;height:64px;vertical-align:-10px;margin-right:12px}
 #splash .logo path{fill:#fff}
-#splash .logo circle:first-of-type{stroke:#2f6bff}
 .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px 8px;flex:none}
 .actions button{font:inherit;background:none;border:0;color:inherit;display:grid;justify-items:center;gap:6px}
 .actions span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:#2f6bff1a;color:#2f6bff}
@@ -327,7 +325,7 @@ main.shop .card .media img{height:100%;max-height:none}
 </style>
 </head>
 <body>
-<div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
+<div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
 <header>
   <button id="back" aria-label="Back" hidden>←</button>
   <b id="title">Oya</b>
@@ -425,7 +423,7 @@ main.shop .card .media img{height:100%;max-height:none}
 </div>
 </div>
 <form id="auth">
-  <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
+  <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
   <input id="email" type="email" placeholder="Email" required>
   <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
@@ -527,6 +525,16 @@ let firstLoad = true;
 let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
 const contactsOf = uid => collection(db, "users", uid, "contacts");
+const isBiz = c => !!(c.data()?.biz && !c.data()?.mine);
+async function markBusiness(other) {
+  const me = auth.currentUser.uid, mine = doc(db, "users", me, "contacts", other), flag = {biz: true, at: serverTimestamp()};
+  try {
+    if ((await getDoc(mine)).data()?.mine) return;
+    bizIds.add(other);
+    await setDoc(mine, flag, {merge: true});
+    await setDoc(doc(db, "users", other, "contacts", me), flag, {merge: true});
+  } catch (e) {}
+}
 
 function addContact(other) {
   const me = auth.currentUser.uid;
@@ -627,7 +635,7 @@ function home(tab = "Home") {
   stops.push(() => rowStops.forEach(s => s()));
   stops.push(onSnapshot(contactsOf(auth.currentUser.uid), async snap => {
     const v = view;
-    const people = await Promise.all(snap.docs.map(c => getDoc(doc(db, "users", c.id))));
+    const people = await Promise.all(snap.docs.filter(c => isBiz(c) === (tab === "Business")).map(c => getDoc(doc(db, "users", c.id))));
     if (v !== view) return;
     rowStops.forEach(s => s()); rowStops = [];
     list.replaceChildren();
@@ -637,6 +645,10 @@ function home(tab = "Home") {
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
     el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
     el("button", "chip", "▦ My QR code", bar).onclick = showQR;
+    const business = tab === "Business", waiting = [...bizIds].reduce((n, id) => n + (unread[id] || 0), 0);
+    el("button", "chip", business ? "← All chats" : "💼 Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
+    add.hidden = business;
+    if (business) el("p", "note", "Buyer, seller and gig messages live here.");
     if (!others.length) el("p", "note", "Send a friend your invite link. You will appear in each other's chats.");
     others.forEach(d => {
       const name = d.data().name, row = el("button", "row", "");
@@ -1053,7 +1065,7 @@ async function dash() {
     }
     el("button", "chip", "All Vibes", stories).onclick = () => home("Vibes");
     el("h3", "", "Recent chats");
-    const recent = people.filter(p => p.name && p.m).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
+    const recent = people.filter(p => p.name && p.m && !bizIds.has(p.id)).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
     if (!recent.length) el("button", "chip", "Invite a friend to start chatting").onclick = invite;
     recent.forEach(p => {
       const row = el("button", "row", "");
@@ -1090,7 +1102,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 32");
+    el("p", "note", "Oya version 33");
   } catch (e) { fail(e); }
 }
 
@@ -1112,7 +1124,8 @@ function send(data, id = chatId) {
         if (!confirm("This message will NOT be encrypted. Send it anyway?")) return;
         plainOk.add(id);
       }
-      accept(id.split("_").find(u => u !== auth.currentUser.uid));
+      const peer = id.split("_").find(u => u !== auth.currentUser.uid);
+      if (!bizIds.has(peer)) accept(peer);
     }
     await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
   })().catch(fail);
@@ -1516,7 +1529,7 @@ function callLog() {
   stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => { latest = snap; draw(); }, fail));
 }
 
-let missed = 0, unread = {}, watchers = {}, stopContacts = null;
+let bizIds = new Set(), missed = 0, unread = {}, watchers = {}, stopContacts = null;
 function tone(notes, seconds) {
   const rate = 8000, n = rate * seconds, v = new DataView(new ArrayBuffer(44 + n * 2));
   const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
@@ -1565,7 +1578,7 @@ function watchUnread(me) {
     missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
     showBadges();
   }, () => {});
-  stopContacts = onSnapshot(contactsOf(me), contacts => contacts.docs.forEach(({id: uid}) => {
+  stopContacts = onSnapshot(contactsOf(me), contacts => (bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(({id: uid}) => {
     if (watchers[uid]) return;
     const id = idWith(uid);
     if (!lastRead(id)) markRead(id, Date.now());
@@ -1580,7 +1593,7 @@ function watchUnread(me) {
       first = false;
       showBadges();
     }, () => {});
-  }), fail);
+  })), fail);
 }
 
 const beat = (online = true) => {
@@ -1846,7 +1859,8 @@ function detail(d) {
     button("Share", share);
     button("Remove post", () => confirm("Remove this post?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
   } else {
-    if (m.status !== "sold") el("button", "primary", gig ? "Message poster" : "Message seller", box).onclick = () => {
+    if (m.status !== "sold") el("button", "primary", gig ? "Message poster" : "Message seller", box).onclick = async () => {
+      await markBusiness(m.seller);
       openChat(m.seller, m.name);
       $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
     };
@@ -1882,7 +1896,7 @@ async function profile(uid, name) {
 }
 $("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
 
-const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C13 4 4 12 4 22c0 5 2.300 9.500 6 12.700L8 44l10.200-4.400c1.800.4 3.800.6 5.800.6 11 0 20-8.100 20-18.200S35 4 24 4Z" fill="#2f6bff"/><circle cx="24" cy="22" r="8.500" fill="none" stroke="#fff" stroke-width="5"/><circle cx="37" cy="10" r="6" fill="#ff8a3d" stroke="none"/></svg>';
+const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>';
 
 function face(id, icon, label) { $(id).innerHTML = `<span>${svg(icon)}</span><small>${label}</small>`; }
 $("mute").onclick = () => {
