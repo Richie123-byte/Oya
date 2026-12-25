@@ -294,6 +294,35 @@ main>.act{padding:12px 16px;font-size:14px}
 .why.last{background:linear-gradient(135deg,#1b3fae,#2f6bff33);border-radius:26px;padding:34px 20px;width:100%}
 #intro a{color:#9db8ff}
 @media (min-width:760px){.hero2{grid-template-columns:1fr 1fr;text-align:left}.icta{justify-content:flex-start}}
+main.shop,main.store{background:#f1f3f8}
+main.shop{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding-inline:8px}
+[data-theme=dark] main.shop,[data-theme=dark] main.store{background:#050918}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #dfe5f2;flex:none}
+main.shop .tabs{margin-inline:-8px}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;font:600 14px 'Plus Jakarta Sans',system-ui;color:#66718f;padding:12px}
+.tabs .on{color:#2f6bff;border-color:#2f6bff}
+.tiles{display:flex;gap:6px;overflow-x:auto;background:#fff;padding:10px 8px;flex:none;border-radius:12px;min-height:max-content}
+.tiles button{flex:none;width:70px;background:none;border:0;color:inherit;font:inherit;display:grid;justify-items:center;gap:4px}
+.tiles span{width:50px;height:50px;border-radius:50%;background:#eef2fb;display:grid;place-items:center;font-size:24px}
+.tiles small{font-size:11px;line-height:1.2;text-align:center}
+.tiles .on span{box-shadow:0 0 0 2px #2f6bff;background:#dbe7ff}
+.tools{display:flex;gap:6px;align-items:center;flex:none;padding:4px 2px}
+.tools b{margin-right:auto;font-size:13px}
+.tools select{font-size:12px;padding:7px 8px;border-radius:8px;border:1px solid #cfd8ee;max-width:118px}
+.item.card{background:#fff;border-radius:10px;border-color:#dfe5f2}
+.card .media{height:auto;aspect-ratio:1;border-radius:6px;background:#eef2fb}
+main.shop .card .media img{height:100%;max-height:none}
+.card .title{font-weight:400;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .price{color:#0a1233;font-size:19px;margin:3px 0}
+.item.card.gig{margin:0 8px 8px;padding:14px;border-left:4px solid #2f6bff}
+.card.gig .price{color:#0f8a4b}
+.pill{display:inline-block;margin-top:7px;font-size:11px;font-weight:700;border-radius:20px;background:#eef2fb;color:#2f4a9a;padding:3px 10px}
+[data-theme=dark] .tabs,[data-theme=dark] .tiles,[data-theme=dark] .item.card{background:#0f172a;border-color:#1e293b}
+[data-theme=dark] .tiles span,[data-theme=dark] .card .media,[data-theme=dark] .pill{background:#1e293b;color:#cfe0ff}
+[data-theme=dark] .card .price{color:#fff}
+[data-theme=dark] .card.gig .price{color:#4ade80}
+#detail .primary{background:#2f6bff;color:#fff;font-weight:700}
+.safety{font-size:13px;background:#2f6bff14;border-radius:12px;padding:12px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -492,6 +521,9 @@ $("forgot").onclick = async () => {
   } catch (x) { $("err").textContent = "Could not send: " + x.code; }
 };
 
+const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const linked = /[?&](add|item|u)=/.test(location.search);
+let firstLoad = true;
 let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
 const contactsOf = uid => collection(db, "users", uid, "contacts");
@@ -532,7 +564,8 @@ function clear() {
 onAuthStateChanged(auth, user => {
   $("auth").hidden = !!user;
   $("splash").hidden = true;
-  if (user && introSeen()) $("intro").hidden = true; else openIntro();
+  if (user && (inApp || linked || !firstLoad)) $("intro").hidden = true; else openIntro();
+  firstLoad = false;
   myKey = null; keys.clear(); $("lock").hidden = true;
   stopRinging?.(); stopRinging = null; endCall();
   stopBlocked?.(); stopBlocked = null; blocked = new Set();
@@ -641,35 +674,51 @@ function market(gigs) {
   $("desc").placeholder = gigs ? "Description: what needs doing, when, and where" : "Description: condition, size, details";
   $("sellclose").onclick = () => { $("sell").reset(); delete $("sell").dataset.edit; $("sell").querySelector("button").textContent = "Post"; $("sell").hidden = true; };
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
-  let order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
+  let region = "", order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
   const cats = gigs ? ["Delivery", "Cleaning", "Tech", "Tutoring", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
   $("cat").replaceChildren(...cats.map(c => new Option(c)));
-  if (!gigs) list.className = "shop";
+  list.className = gigs ? "store" : "shop";
   const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
   const draw = () => {
     list.replaceChildren();
-    const chips = el("div", "chips", "");
-    for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "chip on" : "chip", c, chips).onclick = () => { shelf = c; draw(); };
-    const kinds = el("div", "chips", "");
-    for (const c of ["All", ...cats]) el("button", c === cat ? "chip on" : "chip", c, kinds).onclick = () => { cat = c; draw(); };
-    el("button", "act", gigs ? "+ Post a job" : "+ Sell something").onclick = () => $("sell").hidden = !$("sell").hidden;
+    const tabs = el("div", "tabs", "");
+    for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
+    const tiles = el("div", "tiles", "");
+    for (const c of ["All", ...cats]) {
+      const tile = el("button", c === cat ? "on" : "", "", tiles);
+      el("span", "", icons[c] ?? (gigs ? "💼" : "🛒"), tile); el("small", "", c, tile);
+      tile.onclick = () => { cat = c; draw(); };
+    }
+    el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
     const posts = latest.docs.filter(d => {
       const m = d.data();
-      return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller)
+      return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller) && (!region || m.state === region)
         && (cat === "All" || (m.cat ?? "Other") === cat) && (shelf !== "Saved" || saved.has(d.id)) && (shelf !== "Mine" || m.seller === auth.currentUser.uid);
     }).sort((a, b) => (a.data().status === "sold") - (b.data().status === "sold") || featured(b) - featured(a));
-    el("button", "chip", "⇅ " + order, chips).onclick = () => { order = {Newest: "Price: low", "Price: low": "Price: high", "Price: high": "Newest"}[order]; draw(); };
     if (order !== "Newest") posts.sort((x, y) => (order === "Price: low" ? 1 : -1) * (amount(x) - amount(y)));
+    const tools = el("div", "tools", "");
+    el("b", "", `${posts.length} ${gigs ? "jobs" : "results"}`, tools);
+    const place = el("select", "", "", tools);
+    place.setAttribute("aria-label", "State");
+    place.append(new Option("All states", ""), ...states.map(x => new Option(x)));
+    place.value = region; place.onchange = () => { region = place.value; draw(); };
+    const sort = el("select", "", "", tools);
+    sort.setAttribute("aria-label", "Sort");
+    sort.append(...["Newest", "Price: low", "Price: high"].map(x => new Option(x)));
+    sort.value = order; sort.onchange = () => { order = sort.value; draw(); };
     if (!posts.length) empty(gigs ? "💼" : "🛍️", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
     posts.forEach(d => {
       const m = d.data(), box = el("div", gigs ? "item card gig" : "item card", "");
-      const media = el("div", "media", icons[m.cat] ?? "📦", box);
-      if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
+      if (!gigs) {
+        const media = el("div", "media", icons[m.cat] ?? "📦", box);
+        if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
+      }
       const info = el("div", "cardinfo", "", box);
-      if (featured(d)) el("span", "tag", "⭐ Featured", info);
+      if (featured(d)) el("span", "tag", "Featured", info);
       if (m.status && m.status !== "available") el("span", "tag state-" + m.status, statusName(m.status, gigs), info);
       el("div", "title", m.what, info); el("div", "price", m.price, info);
-      el("div", "meta", `${m.where} · ${m.name} · ${ago(m)}`, info); el("div", "meta", m.cat ?? "Other", info);
+      el("div", "meta", `📍 ${m.where}`, info); el("div", "meta", `${m.name} · ${ago(m)}`, info);
+      if (gigs) el("span", "pill", m.cat ?? "Other", info);
       el("button", "heart", saved.has(d.id) ? "♥" : "♡", box).onclick = e => {
         e.stopPropagation();
         saved.has(d.id) ? saved.delete(d.id) : saved.add(d.id);
@@ -678,7 +727,7 @@ function market(gigs) {
       };
       box.tabIndex = 0; box.onclick = () => detail(d);
     });
-    if (latest.size >= size) el("button", "chip", "Load more posts").onclick = () => { size += 20; listen(); };
+    if (latest.size >= size) el("button", "chip", "Load more").onclick = () => { size += 20; listen(); };
     search();
   };
   let size = 20, unsub;
@@ -1041,7 +1090,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 31");
+    el("p", "note", "Oya version 32");
   } catch (e) { fail(e); }
 }
 
@@ -1797,10 +1846,11 @@ function detail(d) {
     button("Share", share);
     button("Remove post", () => confirm("Remove this post?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
   } else {
-    if (m.status !== "sold") button(gig ? "Message poster" : "Message seller", () => {
+    if (m.status !== "sold") el("button", "primary", gig ? "Message poster" : "Message seller", box).onclick = () => {
       openChat(m.seller, m.name);
       $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
-    });
+    };
+    el("p", "safety", "🛡️ Stay safe: meet in a public place, check before you pay, and never share a PIN or code.", box);
     button("Share", share);
     button("Report post", () => report(m.seller, d.id));
   }
@@ -1868,7 +1918,7 @@ function introSeen() { try { return !!localStorage.getItem("seenIntro2"); } catc
 function openIntro() {
   const inside = !!auth.currentUser;
   $("intrologo").innerHTML = LOGO + "Oya";
-  $("introstart").textContent = $("introend").textContent = inside ? "Continue to Oya" : "Get Started";
+  $("introstart").textContent = $("introend").textContent = inside ? "Open Oya" : "Get Started";
   $("introin").hidden = true; $("introskip").textContent = inside ? "Close" : "Sign in";
   $("profile").hidden = true; $("intro").hidden = false; $("intro").scrollTop = 0;
 }
