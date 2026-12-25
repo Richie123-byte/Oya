@@ -321,6 +321,25 @@ main.shop .card .media img{height:100%;max-height:none}
 [data-theme=dark] .card.gig .price{color:#4ade80}
 #detail .primary{background:#2f6bff;color:#fff;font-weight:700}
 .safety{font-size:13px;background:#2f6bff14;border-radius:12px;padding:12px}
+#friend{padding-top:0}
+#friend h2{text-align:left;font-size:24px}#friend p{text-align:left}
+.cover{position:relative;height:170px;flex:none;margin:0 -20px;background:linear-gradient(120deg,#0a1233,#1b3fae 55%,#2f6bff)}
+.cover img{width:100%;height:100%;object-fit:cover}
+.sheet .cover .cback{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#0a1233aa;color:#fff}
+.av.pav{width:104px;height:104px;font-size:40px;margin-top:-62px;border:5px solid #fff;position:relative;box-shadow:0 6px 18px #0004}
+[data-theme=dark] .av.pav{border-color:#070c1f}
+.pbtns{display:flex;gap:8px;flex:none}
+.sheet .pbtns button{flex:1;padding:11px 6px;border-radius:12px;border:0;background:#2f6bff1f;font-weight:700}
+.sheet .pbtns button.main{background:#2f6bff;color:#fff;flex:1.4}
+.stats{display:flex;gap:10px;flex:none}
+.stats div{flex:1;display:grid;text-align:center;padding:10px;border-radius:16px;background:#2f6bff12}
+.stats b{font-size:21px}
+#friend .tabs{margin:0;background:none}
+#friend .tabs button{border-radius:0;background:none}
+.pbody{display:flex;flex-direction:column;gap:8px;flex:none;animation:rise .25s both}
+.about{padding:12px 14px;border-radius:14px;background:#2f6bff12}
+.about small{opacity:.65}
+.mini img{aspect-ratio:1;height:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -358,7 +377,13 @@ main.shop .card .media img{height:100%;max-height:none}
 <form id="profile" class="sheet" hidden>
   <h2>My profile</h2><img id="myav" alt="Your photo" hidden>
   <input id="pname" placeholder="Name" maxlength="40" required>
-  <input id="pabout" placeholder="About you" maxlength="100">
+  <input id="puser" placeholder="Username (letters, numbers, _)" maxlength="20" autocapitalize="off">
+  <textarea id="pabout" placeholder="Bio" maxlength="200"></textarea>
+  <input id="pjob" placeholder="Occupation (optional)" maxlength="60">
+  <input id="ploc" placeholder="Location (optional)" maxlength="60">
+  <input id="pskills" placeholder="Skills, separated by commas" maxlength="150">
+  <input id="plikes" placeholder="Interests, separated by commas" maxlength="150">
+  <label>Cover photo <input id="pcover" type="file" accept="image/*"></label>
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
   <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
@@ -396,7 +421,7 @@ main.shop .card .media img{height:100%;max-height:none}
 </div>
 <div id="detail" class="sheet" hidden></div>
 <div id="friend" class="sheet" hidden>
-  <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><div id="fmore"></div><button id="fclose">Back</button>
+  <div id="fmore"></div>
 </div>
 <form id="newgroup" class="sheet" hidden>
   <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
@@ -520,7 +545,7 @@ $("forgot").onclick = async () => {
 };
 
 const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const linked = /[?&](add|item|u)=/.test(location.search);
+const linked = /[?&](add|item|u|p)=/.test(location.search);
 let firstLoad = true;
 let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
@@ -598,6 +623,11 @@ onAuthStateChanged(auth, user => {
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
+    const wanted = new URLSearchParams(location.search).get("p");
+    if (wanted) {
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "usernames", wanted)).then(d => d.data()?.uid ?? wanted).catch(() => wanted).then(id => profile(id, "Oya user"));
+    }
     if (shared) {
       const id = shared; shared = null;
       history.replaceState(null, "", location.pathname);
@@ -878,25 +908,43 @@ function composer() {
 }
 
 $("find").oninput = search;
-$("prof").onclick = async () => {
+const fields = {pabout: "about", pjob: "occupation", ploc: "location", pskills: "skills", plikes: "interests", puser: "username"};
+async function editProfile() {
   const c = await card(auth.currentUser.uid);
+  $("profile").reset();
+  $("friend").hidden = true;
   $("myav").hidden = !c.photo; if (c.photo) $("myav").src = c.photo;
   $("pdel").hidden = !c.photo;
-  $("pname").value = prefs.name ?? auth.currentUser.displayName ?? ""; $("pabout").value = c.about ?? "";
+  $("pname").value = prefs.name ?? auth.currentUser.displayName ?? "";
+  for (const [id, key] of Object.entries(fields)) $(id).value = c[key] ?? "";
   $("profile").hidden = false;
-};
+}
+$("prof").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
 $("pclose").onclick = () => $("profile").hidden = true;
 $("profile").onsubmit = async e => {
   e.preventDefault();
-  const name = $("pname").value.trim(), file = $("ppic").files[0];
+  const me = auth.currentUser.uid, name = $("pname").value.trim(), file = $("ppic").files[0], cover = $("pcover").files[0];
   if (!name) return;
   try {
-    const data = {about: $("pabout").value.trim()};
-    if (file) data.photo = await shrink(file);
+    const data = {};
+    for (const [id, key] of Object.entries(fields)) data[key] = $(id).value.trim();
+    data.username = data.username.toLowerCase().replace(/^@/, "");
+    const old = (await card(me)).username ?? "";
+    if (data.username !== old) {
+      if (data.username && !/^[a-z0-9_]{3,20}$/.test(data.username)) return alert("Usernames are 3 to 20 letters, numbers or underscores.");
+      if (data.username) {
+        try { await setDoc(doc(db, "usernames", data.username), {uid: me}); }
+        catch (x) { return alert("That username is taken, or the new Firebase rule is not published yet."); }
+      }
+      if (old) await deleteDoc(doc(db, "usernames", old)).catch(() => {});
+    }
+    if (file) data.photo = await shrink(file, 400, 0.7);
+    if (cover) data.cover = await shrink(cover, 900, 0.65);
     await updateProfile(auth.currentUser, {displayName: name});
     await saveCard(data);
-    await setDoc(doc(db, "users", auth.currentUser.uid), {name}, {merge: true});
+    await setDoc(doc(db, "users", me), {name}, {merge: true});
     $("profile").reset(); $("profile").hidden = true;
+    profile(me, name);
   } catch (x) { fail(x); }
 };
 
@@ -1102,7 +1150,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 33");
+    el("p", "note", "Oya version 34");
   } catch (e) { fail(e); }
 }
 
@@ -1226,7 +1274,6 @@ async function plain(chat, d) {
   return {id: d.id, ref: d.ref, data: () => m};
 }
 $("replyx").onclick = () => { replyTo = null; $("replybar").hidden = true; };
-$("fclose").onclick = () => $("friend").hidden = true;
 
 function voice(bubble, id, m) {
   const a = players[id] ??= new Audio(m.audio);
@@ -1408,6 +1455,8 @@ $("del").onsubmit = async e => {
     for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
     for (const id of ids) await deleteDoc(doc(db, "users", id, "ratings", me)).catch(() => {});
     for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
+    const handle = (await card(me)).username;
+    if (handle) await deleteDoc(doc(db, "usernames", handle)).catch(() => {});
     await deleteDoc(doc(db, "users", me, "card", "info"));
     for (const g of (await getDocs(myGroups())).docs) {
       await wipe(query(messages("g:" + g.id), where("from", "==", me)));
@@ -1529,7 +1578,7 @@ function callLog() {
   stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => { latest = snap; draw(); }, fail));
 }
 
-let bizIds = new Set(), missed = 0, unread = {}, watchers = {}, stopContacts = null;
+let asks = 0, bizIds = new Set(), missed = 0, unread = {}, watchers = {}, stopContacts = null;
 function tone(notes, seconds) {
   const rate = 8000, n = rate * seconds, v = new DataView(new ArrayBuffer(44 + n * 2));
   const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
@@ -1562,7 +1611,7 @@ function showBadges() {
   const tab = nav.querySelector('[data-t="Chats"]');
   const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
   const total = Object.values(unread).reduce((a, b) => a + b, 0);
-  $("bell").classList.toggle("new", total + missed > 0);
+  $("bell").classList.toggle("new", total + missed + asks > 0);
   const phone = nav.querySelector('[data-t="Calls"]');
   const count = phone.querySelector(".badge") ?? el("span", "badge", "", phone);
   count.textContent = label(missed); count.hidden = !missed;
@@ -1578,7 +1627,7 @@ function watchUnread(me) {
     missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
     showBadges();
   }, () => {});
-  stopContacts = onSnapshot(contactsOf(me), contacts => (bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(({id: uid}) => {
+  stopContacts = onSnapshot(contactsOf(me), contacts => (asks = contacts.docs.filter(d => d.data().request && !d.data().mine).length, showBadges(), bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(({id: uid}) => {
     if (watchers[uid]) return;
     const id = idWith(uid);
     if (!lastRead(id)) markRead(id, Date.now());
@@ -1611,7 +1660,7 @@ function seenText(c) {
 }
 
 let newUser = false;
-function setUpProfile() { newUser = false; $("prof").onclick(); }
+function setUpProfile() { newUser = false; editProfile(); }
 
 const myGroups = () => query(collection(db, "groups"), where("members", "array-contains", auth.currentUser.uid));
 const nameOf = async id => (await getDoc(doc(db, "users", id))).data()?.name;
@@ -1871,28 +1920,97 @@ function detail(d) {
   button("Back", () => box.hidden = true);
   box.hidden = false;
 }
+const contactRef = (a, b) => doc(db, "users", a, "contacts", b);
+const connected = c => !!(c?.mine && (c.accepted || c.request));
 async function profile(uid, name) {
-  const me = auth.currentUser.uid, box = $("fmore");
-  $("detail").hidden = $("profile").hidden = $("fphoto").hidden = true;
-  $("fname").textContent = name; $("fabout").textContent = "Loading…";
-  box.replaceChildren(); $("friend").hidden = false;
+  const me = auth.currentUser.uid, own = uid === me, box = $("fmore");
+  $("detail").hidden = $("profile").hidden = true;
+  box.dataset.uid = uid; box.replaceChildren(); $("friend").hidden = false;
+  el("p", "note", "Loading…", box);
+  const none = {docs: []};
   try {
-    const [c, posts] = await Promise.all([card(uid), getDocs(query(collection(db, "listings"), where("seller", "==", uid), limit(20)))]);
-    if ($("fname").textContent !== name) return;
+    const [c, user, posts, vibes, link] = await Promise.all([card(uid), getDoc(doc(db, "users", uid)),
+      getDocs(query(collection(db, "listings"), where("seller", "==", uid), limit(30))),
+      getDocs(query(statusOf(uid), orderBy("at", "desc"), limit(10))).catch(() => none),
+      own ? null : getDoc(contactRef(me, uid))]);
+    let count = c.connections ?? 0;
+    if (own) {
+      count = (await getDocs(contactsOf(me))).docs.filter(d => connected(d.data())).length;
+      if (count !== c.connections) setDoc(cardRef(me), {connections: count}, {merge: true}).catch(() => {});
+    }
+    if (box.dataset.uid !== uid) return;
     box.replaceChildren();
-    if (c.photo?.startsWith("data:image/")) { $("fphoto").src = c.photo; $("fphoto").hidden = false; }
-    $("fabout").textContent = c.about || "Using Oya";
-    stars(box, uid, uid === me);
-    if (uid !== me) el("button", "", "Message", box).onclick = () => openChat(uid, name);
-    el("b", "", `Posts (${posts.size})`, box);
-    const grid = el("div", "grid", "", box);
-    posts.docs.sort((a, b) => (b.data().at?.toMillis() ?? 0) - (a.data().at?.toMillis() ?? 0)).forEach(d => {
-      const m = d.data(), tile = el("button", "mini", "", grid);
-      if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
-      el("div", "", m.what, tile); el("div", "price", m.price, tile);
-      tile.type = "button"; tile.onclick = () => { $("friend").hidden = true; detail(d); };
-    });
-  } catch (e) { $("fabout").textContent = "Could not load this profile. Check your connection."; }
+    name = user.data()?.name ?? name;
+    const cover = el("div", "cover", "", box);
+    if (c.cover?.startsWith("data:image/")) el("img", "", "", cover).src = c.cover;
+    el("button", "cback", "←", cover).onclick = () => $("friend").hidden = true;
+    const face = el("span", "av pav", name[0].toUpperCase(), box);
+    if (c.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = c.photo; }
+    el("h2", "", name, box);
+    el("div", "meta", [c.username && "@" + c.username, c.occupation, c.location].filter(Boolean).join(" · "), box);
+    if (c.about) el("p", "desc", c.about, box);
+    stars(box, uid, own);
+    const row = el("div", "pbtns", "", box);
+    const action = (label, run, main) => el("button", main ? "main" : "", label, row).onclick = run;
+    const share = async () => {
+      const url = location.origin + location.pathname + "?p=" + (c.username || uid);
+      try {
+        if (navigator.share) await navigator.share({title: name + " on Oya", text: `See ${name} on Oya`, url});
+        else { await navigator.clipboard.writeText(url); alert("Profile link copied."); }
+      } catch (e) {}
+    };
+    const update = async (mine, theirs) => {
+      try {
+        await setDoc(contactRef(me, uid), {...mine, at: serverTimestamp()}, {merge: true});
+        await setDoc(contactRef(uid, me), {...theirs, at: serverTimestamp()}, {merge: true});
+        profile(uid, name);
+      } catch (e) { fail(e); }
+    };
+    const remove = () => update({mine: false, request: false, accepted: false, requested: false}, {request: false, accepted: false});
+    if (own) { action("Edit profile", editProfile, true); action("Share profile", share); }
+    else {
+      const k = link.data() ?? {};
+      if (connected(k)) action("✓ Connected", () => confirm("Remove this connection?") && remove());
+      else if (k.request) { action("Accept request", () => update({mine: true}, {accepted: true}), true); action("Decline", remove); }
+      else if (k.mine && k.requested) action("Requested", () => confirm("Cancel your request?") && remove());
+      else action("Add Connection", () => update({mine: true, requested: true, personal: true}, {request: true}), true);
+      action("Message", () => openChat(uid, name));
+      action("Share", share);
+    }
+    const stats = el("div", "stats", "", box);
+    for (const [n, label] of [[posts.size, "Posts"], [count, "Connections"]]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); }
+    const tabs = el("div", "tabs", "", box), body = el("div", "pbody", "", box);
+    const fresh = vibes.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000);
+    const show = tab => {
+      [...tabs.children].forEach(t => t.className = t.textContent === tab ? "on" : "");
+      body.replaceChildren();
+      const blank = text => el("p", "note", text, body);
+      if (tab === "About") {
+        const rows = [["Bio", c.about], ["Occupation", c.occupation], ["Location", c.location], ["Skills", c.skills], ["Interests", c.interests]].filter(r => r[1]);
+        if (!rows.length) return blank(own ? "Add your details with Edit profile." : "No details shared.");
+        rows.forEach(([label, value]) => { const item = el("div", "about", "", body); el("small", "", label, item); el("div", "", value, item); });
+        return;
+      }
+      const items = tab === "Posts" ? fresh : posts.docs.filter(d => (d.data().kind ?? "item") === (tab === "Gigs" ? "gig" : "item"));
+      if (!items.length) return blank(tab === "Posts" ? "No posts in the last 24 hours." : tab === "Gigs" ? "No gigs yet." : "No products yet.");
+      const grid = el("div", "grid", "", body);
+      items.forEach(d => {
+        const m = d.data(), tile = el("button", "mini", "", grid);
+        tile.type = "button";
+        if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
+        el("div", "", m.what ?? m.text, tile);
+        if (m.price) { el("div", "price", m.price, tile); tile.onclick = () => { $("friend").hidden = true; detail(d); }; }
+      });
+    };
+    for (const t of ["Posts", "Market", "Gigs", "About"]) el("button", "", t, tabs).onclick = () => show(t);
+    show("Market");
+    if (!own) {
+      const safety = el("div", "pbtns", "", box);
+      const isBlocked = blocked.has(uid), ref = doc(db, "users", me, "blocked", uid);
+      el("button", "", isBlocked ? "Unblock" : "Block", safety).onclick = () => (isBlocked ? deleteDoc(ref) : setDoc(ref, {at: serverTimestamp()})).then(() => profile(uid, name)).catch(fail);
+      el("button", "", "Report", safety).onclick = () => report(uid, "");
+    }
+  } catch (e) { box.replaceChildren(); el("p", "note", "Could not load this profile.", box); el("button", "chip", "Back", box).onclick = () => $("friend").hidden = true; }
 }
 $("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
 
@@ -1961,7 +2079,13 @@ $("bell").onclick = async () => {
     if (v !== view) return;
     chats.forEach(c => el("button", "row", `💬 ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name));
     calls.forEach(m => el("button", "row", `📞 Missed call from ${m.name} · ${time(m)}`).onclick = () => home("Calls"));
-    if (!chats.length && !calls.length) el("p", "note", "You're all caught up.");
+    const waiting = (await getDocs(contactsOf(me))).docs.filter(d => d.data().request && !d.data().mine);
+    for (const d of waiting) {
+      const who = (await getDoc(doc(db, "users", d.id))).data()?.name;
+      if (v !== view) return;
+      if (who) el("button", "row", `🤝 ${who} wants to connect`).onclick = () => profile(d.id, who);
+    }
+    if (!chats.length && !calls.length && !waiting.length) el("p", "note", "You're all caught up.");
   } catch (e) { fail(e); }
 };
 
