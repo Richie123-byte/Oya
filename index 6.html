@@ -1,0 +1,2007 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6bff">
+<title>Oya</title>
+<meta name="description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:title" content="Oya: chat, call and trade">
+<meta property="og:description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:url" content="https://richie123-byte.github.io/Oya/">
+<meta property="og:image" content="https://richie123-byte.github.io/Oya/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px system-ui,sans-serif;color:#0a1233;background:#fff;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:#2f6bff;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+header b{font-size:21px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header button{background:none;border:0;color:#fff;font:inherit}
+nav{display:flex;background:#2f6bff}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#cfe0ff;font:600 14px system-ui;padding:11px 2px}
+nav .on{color:#fff;border-color:#fff}
+main{flex:1;overflow:auto;display:flex;flex-direction:column}
+main.chat{background:#e8f0ff;padding:10px;gap:5px}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;border:0;background:#fff;font:inherit;color:inherit;text-align:left;border-bottom:1px solid #eef2fc}
+.av{width:48px;height:48px;border-radius:50%;background:#2f6bff;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.info{flex:1;min-width:0}
+.info div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#66718f;font-size:14px}
+.info b{font-size:16px;color:#0a1233}
+small{font-size:11px;opacity:.7}
+.msg{max-width:82%;align-self:flex-start;background:#fff;border-radius:12px 12px 12px 3px;padding:7px 10px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 1px 1px #0a123322}
+.msg.me{align-self:flex-end;background:#2f6bff;color:#fff;border-radius:12px 12px 3px 12px}
+.msg small{display:block;text-align:right}
+.msg img{display:block;max-width:100%;border-radius:8px}
+audio{display:block;width:230px;max-width:100%}
+.note{margin:auto;padding:30px;text-align:center;color:#66718f}
+form{display:flex;gap:8px}
+input,form button{font:inherit;padding:12px 14px;border-radius:24px;border:1px solid #c5d4f5}
+form button{background:#2f6bff;color:#fff;border-color:#2f6bff}
+#send{padding:8px;background:#e8f0ff}
+#send input{flex:1;min-width:0}
+#auth,#sell,#story{flex-direction:column;padding:24px}
+#sell,#story{padding:12px;overflow:auto;flex:none;max-height:70%}
+.item{padding:12px 14px;border-bottom:1px solid #eef2fc;flex:none}
+.item img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block;margin-bottom:8px}
+.item div{overflow-wrap:anywhere}
+.act{font:inherit;padding:9px 14px;border-radius:24px;border:0;background:#2f6bff;color:#fff;margin-top:8px}
+main>.act{margin:10px 14px;flex:none}
+#call{position:fixed;inset:0;z-index:5;background:#2f6bff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:20px}
+#call button{font:inherit;padding:14px 36px;border-radius:30px;border:0;background:#fff;color:#2f6bff}
+#call #hang{background:#d92d20;color:#fff}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#fff;border-top:2px solid #2f6bff;padding:16px;display:flex;flex-direction:column;gap:10px}
+.sheet button{font:inherit;padding:12px;border-radius:24px;border:1px solid #2f6bff;background:#fff;color:#2f6bff}
+.link{font:inherit;background:none;border:0;color:#b42318;padding:22px;order:1;flex:none}
+#auth #forgot{background:none;border:0;color:#2f6bff}
+nav{order:9;background:#fff;border-top:1px solid #dbe5fb}
+nav button{border:0;color:#66718f;font:600 11px system-ui;padding:8px 0}
+nav i{display:block;font:20px/1.4 system-ui;border-radius:14px;margin:0 6px}
+nav .on{color:#2f6bff}
+nav .on i{background:#dbe7ff}
+#find{margin:8px 12px;background:#eef3ff;border:0;flex:none}
+.av{overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+#call video{max-width:90%;max-height:36vh;border-radius:14px}
+#call:not(.video) video{width:0;height:0}
+.av.ring{box-shadow:0 0 0 2px #fff,0 0 0 4px #2f6bff;margin:3px}
+.av.ring.seen{box-shadow:0 0 0 2px #fff,0 0 0 4px #b9c3da}
+#viewer{position:fixed;inset:0;z-index:6;background:#0a1633;color:#fff;display:flex;flex-direction:column;gap:12px;padding:12px}
+#bars{display:flex;gap:4px}
+#bars i{flex:1;height:3px;background:#ffffff55}
+#bars .done{background:#fff}
+#bars .now{background:linear-gradient(#fff,#fff) left/0 100% no-repeat #ffffff55;animation:fill 5s linear forwards}
+@keyframes fill{to{background-size:100% 100%}}
+#vhead{display:flex;justify-content:space-between;align-items:center}
+#viewer button{background:none;border:0;color:#fff;font:inherit;padding:8px}
+#vbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;font-size:24px;overflow-wrap:anywhere}
+#vbody img{max-width:100%;max-height:70%}
+.sheet{max-height:85vh;overflow:auto}
+.sheet input[type=checkbox]{margin-right:8px}
+[data-theme=dark]{color-scheme:dark}
+[data-theme=dark] body,[data-theme=dark] .row,[data-theme=dark] nav,[data-theme=dark] .sheet,[data-theme=dark] .sheet button{background:#0f172a;color:#e8eeff}
+[data-theme=dark] .info b{color:#e8eeff}
+[data-theme=dark] main.chat,[data-theme=dark] #send{background:#070d1c}
+[data-theme=dark] .msg:not(.me),[data-theme=dark] input,[data-theme=dark] #find{background:#1e293b;color:#e8eeff;border-color:#334155}
+[data-theme=dark] .row,[data-theme=dark] .item,[data-theme=dark] nav{border-color:#1e293b}
+[data-theme=dark] .info div,[data-theme=dark] .note,[data-theme=dark] nav button{color:#94a3b8}
+[data-theme=dark] nav .on{color:#7aa7ff}
+[data-theme=dark] nav .on i{background:#1e3a8a}
+body,nav button,input,button{font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+header{background:#fff;color:#0a1233;border-bottom:1px solid #e6ecf8;min-height:58px}
+header b{color:#2f6bff;font-weight:800;letter-spacing:-.4px}
+header button{color:#2f6bff;padding:6px}
+nav i{display:flex;justify-content:center;padding:4px 0}
+input{border-radius:14px}
+.row{padding:13px 16px;border-bottom:0}
+.av{width:52px;height:52px;font-size:19px}
+.item{margin:10px 12px 0;border:1px solid #e6ecf8;border-radius:16px}
+main:not(.chat){padding-bottom:80px}
+main>.act{position:fixed;right:16px;bottom:82px;margin:0;border-radius:18px;padding:15px 20px;font-weight:700;box-shadow:0 6px 18px #2f6bff55;z-index:2}
+.day{align-self:center;font-size:12px;background:#fff;color:#66718f;padding:4px 12px;border-radius:10px;margin:6px}
+.info .missed{color:#d92d20}
+#auth h1{font-size:44px;color:#2f6bff;text-align:center;margin-top:8vh}
+#auth>p:first-of-type{text-align:center;color:#66718f;margin-bottom:14px}
+[data-theme=dark] header{background:#0f172a;border-color:#1e293b}
+[data-theme=dark] header b{color:#e8eeff}
+[data-theme=dark] .item{border-color:#1e293b}
+[data-theme=dark] .day{background:#1e293b}
+nav{padding-bottom:max(env(safe-area-inset-bottom,0px),14px)}
+header{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+#send{padding-bottom:max(env(safe-area-inset-bottom,0px),8px)}
+.badge{background:#2f6bff;color:#fff;border-radius:10px;min-width:20px;padding:2px 6px;font:700 12px system-ui;text-align:center}
+nav button{position:relative}
+nav .badge{position:absolute;top:4px;right:6px}
+.tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
+#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
+.chips{display:flex;gap:8px;padding:6px 12px;flex:none}
+.chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
+.chip.on{background:#2f6bff;color:#fff}
+.heart{margin-left:8px}
+.skel{flex:none;height:56px;margin:10px 14px;border-radius:14px;background:#8aa2d026;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.4}}
+.row,.item,.note{animation:rise .25s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media (min-width:760px){body{max-width:720px;margin:auto;border-inline:1px solid #8aa2d044}main>.act{right:calc(50% - 344px)}}
+#bell.new{background:#dbe7ff;border-radius:50%}
+.msg.me{cursor:pointer}
+header{background:linear-gradient(135deg,#0a1233,#1b3fae 65%,#2f6bff);border:0}
+header b,header button,[data-theme=dark] header b{color:#fff}
+[data-theme=dark] header{background:linear-gradient(135deg,#050a1c,#0a1233 60%,#1b3fae)}
+#bell.new{background:#ffffff33}
+[data-theme=dark] body,[data-theme=dark] .row,[data-theme=dark] nav,[data-theme=dark] .sheet{background:#070c1f}
+button{transition:transform .12s}button:active{transform:scale(.96)}
+.msg{border-radius:18px 18px 18px 4px;padding:9px 13px;animation:rise .2s ease both}
+.msg.me{border-radius:18px 18px 4px 18px;background:linear-gradient(135deg,#2f6bff,#1b3fae)}
+.react{display:block;font-size:15px}
+#reacts{display:flex;gap:8px;justify-content:space-between}
+.hero{background:linear-gradient(135deg,#0a1233,#2f6bff);color:#fff;margin:12px;padding:20px;border-radius:22px;flex:none}
+main>h3{margin:16px 16px 8px;font-size:16px;flex:none}
+.stories{display:flex;gap:12px;overflow-x:auto;padding:6px 16px;align-items:center;flex:none}
+.story{background:none;border:0;color:inherit;font:inherit;width:66px;flex:none;display:grid;justify-items:center;gap:6px}
+.story small{max-width:66px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.av.ring{box-shadow:0 0 0 2px #fff,0 0 0 5px #2f6bff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px;flex:none}
+.mini{font:inherit;color:inherit;text-align:left;background:none;border:1px solid #8aa2d044;border-radius:18px;padding:10px;overflow:hidden}
+.mini img{width:100%;height:100px;object-fit:cover;border-radius:12px}
+main.shop{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:10px;padding-inline:10px}
+main.shop>:not(.item){grid-column:1/-1}
+main.shop>.item{margin:0;min-width:0;padding:8px}
+main.shop .item img{height:130px}
+.chips{overflow-x:auto}.chip{white-space:nowrap;flex:none}
+select{font:inherit;padding:12px;border-radius:14px}
+#call{background:radial-gradient(circle at 50% 25%,#2f6bff,#0a1233 70%)}
+#callav{width:110px;height:110px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:46px;flex:none;animation:halo 1.4s infinite}
+@keyframes halo{from{box-shadow:0 0 0 0 #ffffff55}to{box-shadow:0 0 0 24px #ffffff00}}
+#call.video #callav{display:none}
+.sub{display:block;font:400 12px system-ui;opacity:.85}
+.av.on{box-shadow:0 0 0 3px #22c55e;margin:0 2px}
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;font-size:64px;font-weight:800;color:#fff;background:linear-gradient(#2f6bff,#0a1233);animation:gone 0s 6s forwards}
+@keyframes gone{to{visibility:hidden}}
+.todo{display:flex;flex-direction:column;gap:6px;margin:0 12px 8px;padding:14px;border:1px solid #8aa2d044;border-radius:18px;flex:none}
+.todo button{font:inherit;text-align:left;background:none;border:0;color:#2f6bff;padding:7px 0}
+.todo .done{color:#8a93ad}
+main.chat[data-wall="0"]{background-image:radial-gradient(#2f6bff2e 1.5px,transparent 1.5px);background-size:18px 18px}
+main.chat[data-wall="1"]{background-image:repeating-linear-gradient(45deg,#2f6bff12 0 2px,transparent 2px 16px)}
+main.chat[data-wall="2"]{background-image:linear-gradient(160deg,#2f6bff33,transparent 45%,#1b3fae40)}
+.quote{border-left:3px solid #7aa7ff;background:#8aa2d02e;border-radius:8px;padding:5px 9px;margin-bottom:5px;font-size:13px}
+.voice{display:flex;align-items:center;gap:9px;font-size:12px}
+.voice button{width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#1b3fae;flex:none;box-shadow:0 1px 4px #0a123333}
+.wave{display:flex;align-items:center;gap:2px}
+.wave i{width:3px;border-radius:3px;background:currentColor;opacity:.35}
+.wave .played{opacity:1}
+#send{align-items:center;border-top:1px solid #8aa2d033}
+#send input#text{border-radius:26px;padding:13px 18px}
+#send button{width:46px;height:46px;padding:0;border-radius:50%;flex:none;display:grid;place-items:center}
+#replybar{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-left:4px solid #2f6bff;background:#8aa2d022;font-size:13px}
+#replytext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#replybar button{background:none;border:0;color:inherit;font:inherit}
+header b.peer{display:flex;align-items:center;gap:10px;font-size:17px;cursor:pointer}
+header .av{width:40px;height:40px;font-size:16px}
+#fphoto{width:220px;height:220px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
+#friend h2,#friend p{text-align:center}
+#targets,#gpeople{display:flex;flex-direction:column;gap:8px}
+.pickrow{padding:8px 0}
+#qrbox{align-self:center;background:#fff;padding:14px;border-radius:16px;min-height:248px;min-width:248px}
+.fwd{font-size:11px;font-style:italic;opacity:.75}
+.who3{display:block;font-size:12px;color:#2f6bff}
+#send #emo{background:none;border:0;font-size:25px}
+#emojis{flex:none;border-top:1px solid #8aa2d044;padding:6px 8px}
+.etabs{display:flex;justify-content:space-around}
+.etabs button{background:none;border:0;border-bottom:3px solid transparent;font-size:20px;padding:6px 10px}
+.etabs .on{border-color:#2f6bff}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:190px;overflow:auto}
+.egrid button{background:none;border:0;font-size:27px;padding:6px 0}
+.msg .big{font-size:44px;line-height:1.2}
+.place{display:block;color:inherit;font-weight:700;padding:6px 0}
+.stars{font-size:13px;margin-top:4px}
+.rate{font:600 13px system-ui;background:none;border:1px solid #c5d4f5;border-radius:14px;color:#2f6bff;padding:4px 9px;margin-left:6px}
+.card{position:relative;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.card:active{transform:scale(.97)}
+.card:hover{box-shadow:0 8px 20px #0a123322}
+.media{height:130px;border-radius:12px;overflow:hidden;display:grid;place-items:center;font-size:44px;background:#2f6bff14}
+.media img{width:100%;height:100%;object-fit:cover;margin:0}
+.card .title{font-weight:700;margin-top:8px}
+.price{color:#2f6bff;font-weight:800;font-size:17px}
+.meta{font-size:12px;opacity:.65}
+.card .heart{position:absolute;top:14px;right:14px;margin:0;background:#fff;padding:4px 11px;font-size:17px}
+.card.gig{display:flex;gap:12px;padding:12px}
+.card.gig .media{width:64px;height:64px;font-size:28px;flex:none}
+.card.gig .title{margin-top:0;padding-right:46px}
+.empty{text-align:center;padding:44px 24px;color:#66718f;flex:none}
+.empty span{font-size:56px}
+#detail img{width:100%;max-height:45vh;object-fit:cover;border-radius:18px;flex:none}
+#fmore{display:flex;flex-direction:column;gap:10px}
+#fmore .grid{padding:0}
+.sheet:not([hidden]){animation:slide .22s ease both}
+@keyframes slide{from{opacity:0;transform:translateY(24px)}}
+.cardinfo{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet button.mini{border-radius:18px;color:inherit;text-align:left}
+.logo{width:30px;height:30px;stroke:none;vertical-align:-7px;margin-right:8px}
+header .logo path{fill:#fff}
+#splash{display:flex;align-items:center;justify-content:center}
+#splash .logo,#auth h1 .logo{width:64px;height:64px;vertical-align:-10px;margin-right:12px}
+#splash .logo path{fill:#fff}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px 8px;flex:none}
+.actions button{font:inherit;background:none;border:0;color:inherit;display:grid;justify-items:center;gap:6px}
+.actions span{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:#2f6bff1a;color:#2f6bff}
+.event{display:flex;gap:12px;align-items:center;margin:0 12px 8px;padding:12px;border-radius:16px;border:1px solid #8aa2d033;background:none;color:inherit;font:inherit;text-align:left;flex:none}
+.event>span{font-size:22px}
+#call{justify-content:space-between;padding:calc(48px + env(safe-area-inset-top,0px)) 16px calc(30px + env(safe-area-inset-bottom,0px))}
+.cinfo{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;z-index:1;text-shadow:0 1px 6px #0008;margin-top:6vh}
+.cinfo b{font-size:28px}
+.cbtns{display:flex;justify-content:center;gap:18px;z-index:1;width:100%}
+#call .cbtns button{background:none;border:0;padding:0;color:#fff;display:grid;justify-items:center;gap:8px}
+#call .cbtns span{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#ffffff2e;backdrop-filter:blur(8px)}
+#call .cbtns svg{width:28px;height:28px}
+.cbtns small{font-size:13px}
+#call .cbtns .off span{background:#fff;color:#0a1233}
+#call .cbtns #hang{background:none}
+#call .cbtns #hang span{background:#e5342b}
+#call .cbtns #hang svg{transform:rotate(135deg)}
+#call .cbtns #answer span{background:#22c55e;animation:halo 1.4s infinite}
+#call.video #remote{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;object-fit:cover}
+#call.video #mine{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));width:104px;height:150px;object-fit:cover;z-index:2}
+#call:not(.video) video{position:absolute}
+button.day{border:0;font-family:inherit;color:#66718f}
+#acceptbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#2f6bff1f;font-size:13px}
+#acceptbtn{font:600 13px system-ui;border:0;border-radius:16px;background:#2f6bff;color:#fff;padding:8px 18px}
+textarea{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid #c5d4f5;min-height:84px;flex:none}
+[data-theme=dark] textarea,[data-theme=dark] select{background:#1e293b;color:#e8eeff;border-color:#334155}
+.gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;flex:none}
+#detail .gallery img{min-width:100%;scroll-snap-align:center}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere}
+.tag.state-reserved{background:#ffd9b0;color:#6b3200}
+.tag.state-sold{background:#d9dde8;color:#333a4d}
+#sell{position:fixed;inset:0;z-index:5;max-height:none;background:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) max(14px,calc(50% - 340px)) 30px}
+#sell #sellclose{background:none;color:#2f6bff}
+[data-theme=dark] #sell{background:#070c1f}
+main.shop{grid-auto-rows:max-content}
+main>.act{padding:12px 16px;font-size:14px}
+#intro{position:fixed;inset:0;z-index:15;overflow:auto;color:#fff;background:radial-gradient(circle at 80% 0,#1b3fae,#070c1f 55%)}
+.iwrap{max-width:1000px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(30px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:44px;text-align:center}
+#intro .itop{background:none;border:0;padding:0;min-height:0;display:flex;justify-content:space-between;color:#fff}
+#intrologo{font-size:22px;font-weight:800}
+#intro button{font:600 16px 'Plus Jakarta Sans',system-ui,sans-serif;border:1px solid #ffffff44;border-radius:30px;background:none;color:#fff;padding:12px 22px;cursor:pointer}
+#introstart,#introend{background:#2f6bff!important;border-color:#2f6bff!important;box-shadow:0 8px 24px #2f6bff66}
+#intro #intromore{border:0;color:#9db8ff}
+#intro #introskip{padding:9px 20px}
+.hero2{display:grid;gap:24px;align-items:center;animation:rise .6s ease both}
+#intro h1{font-size:clamp(36px,9vw,58px);font-weight:800;letter-spacing:-1.5px;line-height:1.1}
+#intro p{color:#b7c4ea;line-height:1.6;margin:14px 0}
+#intro h2{font-size:clamp(24px,6vw,36px);font-weight:800;line-height:1.25}
+.icta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.art{width:100%;max-width:440px;height:auto;margin:auto;stroke:none;animation:float 5s ease-in-out infinite}
+.art .links{fill:none;stroke:#2f6bff;stroke-width:2;stroke-dasharray:5 6;animation:flow 2s linear infinite}
+.art .node circle{fill:#101a38;stroke:#2f6bff;stroke-width:2}
+.art .node path{fill:none;stroke:#9db8ff;stroke-width:1.6}
+@keyframes flow{to{stroke-dashoffset:-22}}
+@keyframes float{50%{transform:translateY(-8px)}}
+#introfeatures{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;text-align:left}
+#introfeatures article{background:#101a38cc;border:1px solid #2f6bff33;border-radius:22px;padding:20px}
+#introfeatures svg{width:34px;height:34px;color:#5b8cff}
+#introfeatures h3{font-size:20px;margin-top:10px}
+#introfeatures small{color:#ffb37a}
+.why{max-width:640px;margin:auto}
+.why.last{background:linear-gradient(135deg,#1b3fae,#2f6bff33);border-radius:26px;padding:34px 20px;width:100%}
+#intro a{color:#9db8ff}
+@media (min-width:760px){.hero2{grid-template-columns:1fr 1fr;text-align:left}.icta{justify-content:flex-start}}
+main.shop,main.store{background:#f1f3f8}
+main.shop{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding-inline:8px}
+[data-theme=dark] main.shop,[data-theme=dark] main.store{background:#050918}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #dfe5f2;flex:none}
+main.shop .tabs{margin-inline:-8px}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;font:600 14px 'Plus Jakarta Sans',system-ui;color:#66718f;padding:12px}
+.tabs .on{color:#2f6bff;border-color:#2f6bff}
+.tiles{display:flex;gap:6px;overflow-x:auto;background:#fff;padding:10px 8px;flex:none;border-radius:12px;min-height:max-content}
+.tiles button{flex:none;width:70px;background:none;border:0;color:inherit;font:inherit;display:grid;justify-items:center;gap:4px}
+.tiles span{width:50px;height:50px;border-radius:50%;background:#eef2fb;display:grid;place-items:center;font-size:24px}
+.tiles small{font-size:11px;line-height:1.2;text-align:center}
+.tiles .on span{box-shadow:0 0 0 2px #2f6bff;background:#dbe7ff}
+.tools{display:flex;gap:6px;align-items:center;flex:none;padding:4px 2px}
+.tools b{margin-right:auto;font-size:13px}
+.tools select{font-size:12px;padding:7px 8px;border-radius:8px;border:1px solid #cfd8ee;max-width:118px}
+.item.card{background:#fff;border-radius:10px;border-color:#dfe5f2}
+.card .media{height:auto;aspect-ratio:1;border-radius:6px;background:#eef2fb}
+main.shop .card .media img{height:100%;max-height:none}
+.card .title{font-weight:400;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .price{color:#0a1233;font-size:19px;margin:3px 0}
+.item.card.gig{margin:0 8px 8px;padding:14px;border-left:4px solid #2f6bff}
+.card.gig .price{color:#0f8a4b}
+.pill{display:inline-block;margin-top:7px;font-size:11px;font-weight:700;border-radius:20px;background:#eef2fb;color:#2f4a9a;padding:3px 10px}
+[data-theme=dark] .tabs,[data-theme=dark] .tiles,[data-theme=dark] .item.card{background:#0f172a;border-color:#1e293b}
+[data-theme=dark] .tiles span,[data-theme=dark] .card .media,[data-theme=dark] .pill{background:#1e293b;color:#cfe0ff}
+[data-theme=dark] .card .price{color:#fff}
+[data-theme=dark] .card.gig .price{color:#4ade80}
+#detail .primary{background:#2f6bff;color:#fff;font-weight:700}
+.safety{font-size:13px;background:#2f6bff14;border-radius:12px;padding:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
+<header>
+  <button id="back" aria-label="Back" hidden>←</button>
+  <b id="title">Oya</b>
+  <button id="vidbtn" aria-label="Video call" hidden>📹</button>
+  <button id="callbtn" aria-label="Voice call" hidden>📞</button>
+  <button id="more" aria-label="Report or block" hidden>⋮</button>
+  <button id="bell" aria-label="Activity" hidden></button>
+  <button id="prof" aria-label="My profile" hidden>👤</button>
+  
+</header>
+<nav hidden><button data-t="Home"><i><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg></i>Home</button><button data-t="Chats"><i><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></i>Chats</button><button data-t="Market"><i><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg></i>Market</button><button data-t="Gigs"><i><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg></i>Gigs</button><button data-t="Calls"><i><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></i>Calls</button></nav>
+<div id="call" hidden>
+  <video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
+  <section class="cinfo"><span id="callav"></span><b id="who"></b><p id="state" aria-live="polite"></p></section>
+  <section class="cbtns"><button id="mute"></button><button id="camoff"></button><button id="flip"></button><button id="hang"></button><button id="answer"></button></section>
+</div>
+<div id="menu" class="sheet" hidden>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
+</div>
+<form id="del" class="sheet" hidden>
+  <p>This permanently deletes your account, your posts and messages you sent.</p>
+  <input id="delpass" type="password" placeholder="Your password" required>
+  <button>Delete my account</button><button type="button" id="delno">Cancel</button>
+</form>
+<form id="lock" class="sheet" hidden>
+  <h2 id="ltitle"></h2><p id="ltext"></p>
+  <input id="lpass" type="password" minlength="8" placeholder="Recovery password (8+ characters)" autocomplete="off" required>
+  <button>Continue</button><button type="button" id="lfresh">Forgot it? Start fresh</button><button type="button" id="llater">Later</button>
+</form>
+<form id="profile" class="sheet" hidden>
+  <h2>My profile</h2><img id="myav" alt="Your photo" hidden>
+  <input id="pname" placeholder="Name" maxlength="40" required>
+  <input id="pabout" placeholder="About you" maxlength="100">
+  <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
+  <button type="button" id="pdel">Remove photo</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+</form>
+<input id="find" placeholder="Search chats" hidden>
+<div id="viewer" hidden>
+  <div id="bars"></div>
+  <div id="vhead"><b id="vname"></b><button id="vclose">✕</button></div>
+  <div id="vbody"><img id="vimg" alt="Vibes photo"><p id="vtext"></p></div>
+  <button id="vseen"></button>
+  <button id="vremove">Remove this vibe</button>
+</div>
+<form id="privacy" class="sheet" hidden>
+  <h2>Privacy</h2>
+  <label><input type="checkbox" id="pstatus">Show my vibes to my contacts</label>
+  <label><input type="checkbox" id="pphoto">Only contacts see my photo and About</label>
+  <label><input type="checkbox" id="pviews">Share and see Vibes views</label>
+  <label><input type="checkbox" id="preads">Send read receipts</label>
+  <label><input type="checkbox" id="pseen">Show when I am online and last seen</label>
+  <b>Blocked people</b><div id="blist"></div>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+  <button>Save</button><button type="button" id="pvclose">Cancel</button>
+  <button type="button" id="pvdel">Delete account</button>
+</form>
+<div id="msgmenu" class="sheet" hidden>
+  <div id="reacts"></div><button id="mreply">Reply</button><button id="mfwd">Forward</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
+</div>
+<div id="welcome" class="sheet" hidden>
+  <h2>Welcome to Oya</h2>
+  <p>💬 Tap <b>Invite a friend</b> to start chatting.</p>
+  <p>🛍️ Sell items or post jobs in <b>Market</b> and <b>Gigs</b>.</p>
+  <p>🔒 Set who sees your details under your profile.</p>
+  <p>⚠️ Never pay for something you haven't seen.</p>
+  <button id="go2">Get started</button>
+</div>
+<div id="detail" class="sheet" hidden></div>
+<div id="friend" class="sheet" hidden>
+  <img id="fphoto" alt="Profile photo"><h2 id="fname"></h2><p id="fabout"></p><div id="fmore"></div><button id="fclose">Back</button>
+</div>
+<form id="newgroup" class="sheet" hidden>
+  <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
+  <button>Create group</button><button type="button" id="gclose">Cancel</button>
+</form>
+<div id="pick" class="sheet" hidden><b id="ptitle"></b><div id="targets"></div><button id="pclose2">Cancel</button></div>
+<div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
+<div id="intro" role="dialog" aria-label="Discover Oya" hidden>
+<div class="iwrap">
+  <header class="itop"><span id="intrologo">Oya</span><button id="introskip">Sign in</button></header>
+  <section class="hero2">
+    <div><h1>Welcome to Oya.</h1>
+    <p>More than just a social platform. Connect with people, discover opportunities, buy and sell, and share your world. Everything starts with Oya.</p>
+    <div class="icta"><button id="introstart">Get Started</button><button id="introin" hidden>Sign in</button></div>
+    <button id="intromore">See what's inside ↓</button></div>
+    <svg class="art" viewBox="0 0 320 220" role="img" aria-label="People chatting, shopping and finding work, connected through Oya"><path class="links" d="M160 110 55 45M160 110 265 45M160 110 55 175M160 110 265 175"/><g class="node"><circle cx="55" cy="45" r="32"/><path transform="translate(37 27) scale(1.5)" d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></g><g class="node"><circle cx="265" cy="45" r="32"/><path transform="translate(247 27) scale(1.5)" d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></g><g class="node"><circle cx="55" cy="175" r="32"/><path transform="translate(37 157) scale(1.5)" d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></g><g class="node"><circle cx="265" cy="175" r="32"/><path transform="translate(247 157) scale(1.5)" d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0"/></g><circle cx="160" cy="110" r="44" fill="#fff"/><circle cx="160" cy="110" r="20" fill="none" stroke="#2f6bff" stroke-width="12"/><circle cx="192" cy="77" r="12" fill="#ff8a3d"/></svg>
+  </section>
+  <section id="introfeatures"><article><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg><h3>Market</h3><p>Discover products, explore great finds and sell your goods to people on Oya.</p><small>No in-app payments. Check items before you pay.</small></article><article><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg><h3>Gigs</h3><p>Discover opportunities, showcase your skills and connect with people looking for services.</p></article><article><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg><h3>Chats</h3><p>Connect with people, start conversations and build meaningful relationships.</p></article><article><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg><h3>Vibes</h3><p>Share your moments, express yourself and see what your contacts are up to.</p><small>Vibes disappear after 24 hours.</small></article><article><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><h3>Calls</h3><p>Stay connected through voice and video calls.</p><small>Calls ring while Oya is open.</small></article></section>
+  <section class="why"><h2>Everything you need to connect, discover and grow.</h2>
+    <p>Oya brings your conversations, a marketplace and opportunities into one place, so a chat can become a sale and a skill can become a job.</p></section>
+  <section class="why last"><h2>Your journey starts here.</h2>
+    <p>Join Oya and be one of the first in its community.</p><button id="introend">Get Started</button></section>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+</div>
+</div>
+<form id="auth">
+  <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
+  <input id="name" placeholder="Your name (new accounts)" maxlength="40">
+  <input id="email" type="email" placeholder="Email" required>
+  <input id="pass" type="password" placeholder="Password (6+ characters)" required minlength="6">
+  <button name="in">Sign in</button>
+  <button name="up">Create account</button>
+  <button type="button" id="forgot">Forgot password?</button>
+  <p id="err" role="alert"></p>
+  <small>By creating an account you agree to the Terms and Privacy policy, and confirm you are 13 or older.</small>
+  <button type="button" id="about2">About Oya</button>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+</form>
+<form id="sell" hidden>
+  <input id="what" placeholder="What are you selling?" required maxlength="80">
+  <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
+  <select id="cat" aria-label="Category"></select>
+  <textarea id="desc" placeholder="Description: condition, size, details" maxlength="1000"></textarea>
+  <select id="region" aria-label="State" required></select>
+  <input id="where" placeholder="City or area" required maxlength="60">
+  <input id="photo" type="file" accept="image/*" multiple aria-label="Up to 4 photos">
+  <button>Post</button><button type="button" id="sellclose">Cancel</button>
+</form>
+<form id="story" hidden>
+  <input id="saytext" placeholder="What's up?" maxlength="300">
+  <input id="saypic" type="file" accept="image/*">
+  <button>Post vibes</button>
+</form>
+<main id="list" hidden></main>
+<div id="emojis" hidden></div>
+<div id="acceptbar" hidden><span id="accepttext"></span><button id="acceptbtn">Add</button></div>
+<div id="replybar" hidden><span id="replytext"></span><button id="replyx" aria-label="Cancel reply">✕</button></div>
+<form id="send" hidden>
+  <button type="button" id="emo" aria-label="Emojis">😊</button>
+  <button type="button" id="cam" aria-label="Send photo">📷</button>
+  <input id="pic" type="file" accept="image/*" hidden>
+  <input id="text" placeholder="Message" autocomplete="off" maxlength="2000">
+  <button id="go">🎤</button>
+</form>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
+  reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,arrayUnion,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyDNmHnrQUAIWYWRwK7cVveuEFn26aeQjYE",
+  authDomain: "oyaa-e867e.firebaseapp.com",
+  projectId: "oyaa-e867e",
+  storageBucket: "oyaa-e867e.firebasestorage.app",
+  messagingSenderId: "858836249844",
+  appId: "1:858836249844:web:6bf85643ddd50e1e2642a1"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const list = $("list"), nav = document.querySelector("nav");
+let stops = [], chatId, rec;
+const fail = e => alert({"permission-denied": "You don't have permission to do that.", unavailable: "You're offline. Check your connection and try again.",
+  "resource-exhausted": "Oya is very busy today. Please try again later."}[e.code] ?? "Something went wrong: " + (e.code || e.message));
+const messages = id => id?.startsWith("g:") ? collection(db, "groups", id.slice(2), "messages") : collection(db, "chats", id, "messages");
+const idWith = uid => [auth.currentUser.uid, uid].sort().join("_");
+const time = m => (m.at?.toDate() ?? new Date()).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+function el(tag, cls, text, parent = list) {
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text;
+  if (cls.startsWith("av")) e.style.background = `hsl(${[...text].reduce((h, c) => h + c.charCodeAt(0) * 47, 200) % 360} 55% 42%)`;
+  parent.append(e);
+  return e;
+}
+
+$("auth").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const email = $("email").value, pass = $("pass").value, name = $("name").value.trim();
+  try {
+    if (e.submitter.name === "up") {
+      if (!name) return $("err").textContent = "Enter your name.";
+      const {user} = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(user, {displayName: name});
+      await setDoc(doc(db, "users", user.uid), {name});
+      $("welcome").hidden = false;
+      if (list.className !== "chat") home();
+    } else await signInWithEmailAndPassword(auth, email, pass);
+  } catch (x) { $("err").textContent = "Could not continue: " + x.code; }
+};
+
+$("forgot").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return $("err").textContent = "Type your email first, then tap Forgot password.";
+  try {
+    await sendPasswordResetEmail(auth, email);
+    $("err").textContent = "If that email has an account, a reset link is on its way. Check spam too.";
+  } catch (x) { $("err").textContent = "Could not send: " + x.code; }
+};
+
+const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const linked = /[?&](add|item|u)=/.test(location.search);
+let firstLoad = true;
+let shared = new URLSearchParams(location.search).get("item");
+let view = 0, invited = new URLSearchParams(location.search).get("add");
+const contactsOf = uid => collection(db, "users", uid, "contacts");
+const isBiz = c => !!(c.data()?.biz && !c.data()?.mine);
+async function markBusiness(other) {
+  const me = auth.currentUser.uid, mine = doc(db, "users", me, "contacts", other), flag = {biz: true, at: serverTimestamp()};
+  try {
+    if ((await getDoc(mine)).data()?.mine) return;
+    bizIds.add(other);
+    await setDoc(mine, flag, {merge: true});
+    await setDoc(doc(db, "users", other, "contacts", me), flag, {merge: true});
+  } catch (e) {}
+}
+
+function addContact(other) {
+  const me = auth.currentUser.uid;
+  for (const [a, b] of [[me, other], [other, me]])
+    setDoc(doc(db, "users", a, "contacts", b), {at: serverTimestamp()}, {merge: true}).catch(() => {});
+}
+
+const accept = uid => setDoc(doc(db, "users", auth.currentUser.uid, "contacts", uid), {mine: true, at: serverTimestamp()}, {merge: true}).catch(fail);
+
+async function invite() {
+  const url = location.origin + location.pathname + "?add=" + auth.currentUser.uid;
+  try {
+    if (navigator.share) await navigator.share({title: "Oya", text: "Chat with me on Oya", url});
+    else { await navigator.clipboard.writeText(url); alert("Invite link copied."); }
+  } catch (e) {}
+}
+
+function clear() {
+  view++;
+  $("acceptbar").hidden = true;
+  $("detail").hidden = true;
+  $("emojis").hidden = true;
+  $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
+  replyTo = null; $("replybar").hidden = $("friend").hidden = true;
+  $("title").onclick = null; $("title").className = "";
+  Object.values(players).forEach(p => p.pause());
+  $("msgmenu").hidden = true;
+  closeViewer();
+  stops.forEach(s => s()); stops = [];
+  if (rec) { rec.cancelled = true; rec.stop(); }
+  list.replaceChildren();
+  $("story").hidden = $("sell").hidden = $("menu").hidden = $("privacy").hidden = $("del").hidden = $("profile").hidden = $("find").hidden = true;
+}
+
+onAuthStateChanged(auth, user => {
+  $("auth").hidden = !!user;
+  $("splash").hidden = true;
+  if (user && (inApp || linked || !firstLoad)) $("intro").hidden = true; else openIntro();
+  firstLoad = false;
+  myKey = null; keys.clear(); $("lock").hidden = true;
+  stopRinging?.(); stopRinging = null; endCall();
+  stopBlocked?.(); stopBlocked = null; blocked = new Set();
+  stopPrefs?.(); stopPrefs = null; prefs = {};
+  stopContacts?.(); stopContacts = null;
+  Object.values(watchers).forEach(stop => stop()); watchers = {}; unread = {}; missed = 0; showBadges();
+  if (user) {
+    keyReady = setupKeys(user.uid);
+    listenForCalls(user);
+    watchUnread(user.uid);
+    $("admin").hidden = true;
+    getDoc(doc(db, "admins", user.uid)).then(d => $("admin").hidden = !d.exists()).catch(() => {});
+    stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
+      const started = !prefs.name;
+      prefs = d.data() ?? {};
+      if (started) beat();
+      if (prefs.photo || prefs.about) saveCard({photo: prefs.photo ?? "", about: prefs.about ?? ""}).catch(fail);
+    }, fail);
+    stopBlocked = onSnapshot(collection(db, "users", user.uid, "blocked"), s => blocked = new Set(s.docs.map(d => d.id)), fail);
+  }
+  list.hidden = $("out").hidden = !user;
+  if (user) {
+    setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
+    home();
+    if (shared) {
+      const id = shared; shared = null;
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "listings", id)).then(d => d.exists() ? detail(d) : alert("That post is no longer available.")).catch(fail);
+    }
+    if (invited && invited !== user.uid) {
+      const id = invited; invited = null;
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "users", id)).then(d => { if (d.data()?.name) { accept(id); openChat(id, d.data().name); } }).catch(fail);
+    }
+  }
+  else { clear(); nav.hidden = $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = $("prof").hidden = $("bell").hidden = $("welcome").hidden = true; $("title").textContent = "Oya"; }
+});
+
+function screen(title, inChat) {
+  clear();
+  $("title").textContent = title;
+  if (title === "Oya") $("title").insertAdjacentHTML("afterbegin", LOGO);
+  $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = !inChat;
+  nav.hidden = $("out").hidden = $("prof").hidden = $("bell").hidden = inChat;
+  list.className = inChat ? "chat" : "";
+}
+
+function home(tab = "Home") {
+  screen("Oya", false);
+  [...nav.children].forEach(b => b.className = b.dataset.t === tab ? "on" : "");
+  if (tab !== "Vibes") for (let i = 0; i < 4; i++) el("div", "skel", "");
+  if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
+  if (tab === "Vibes") return statuses();
+  if (tab === "Calls") return callLog();
+  if (tab === "Groups") return groups();
+  if (tab === "Home") return dash();
+  let rowStops = [];
+  $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search chats";
+  stops.push(() => rowStops.forEach(s => s()));
+  stops.push(onSnapshot(contactsOf(auth.currentUser.uid), async snap => {
+    const v = view;
+    const people = await Promise.all(snap.docs.filter(c => isBiz(c) === (tab === "Business")).map(c => getDoc(doc(db, "users", c.id))));
+    if (v !== view) return;
+    rowStops.forEach(s => s()); rowStops = [];
+    list.replaceChildren();
+    const others = people.filter(d => d.id !== auth.currentUser.uid && d.data()?.name);
+    const add = el("button", "act", "+ Invite a friend");
+    add.style.order = -2000000000; add.onclick = invite;
+    const bar = el("div", "chips", ""); bar.style.order = -2147483000;
+    el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
+    el("button", "chip", "▦ My QR code", bar).onclick = showQR;
+    const business = tab === "Business", waiting = [...bizIds].reduce((n, id) => n + (unread[id] || 0), 0);
+    el("button", "chip", business ? "← All chats" : "💼 Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
+    add.hidden = business;
+    if (business) el("p", "note", "Buyer, seller and gig messages live here.");
+    if (!others.length) el("p", "note", "Send a friend your invite link. You will appear in each other's chats.");
+    others.forEach(d => {
+      const name = d.data().name, row = el("button", "row", "");
+      const av = el("span", "av", name[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", name, info);
+      const last = el("div", "", "Tap to chat", info), at = el("small", "", "", row);
+      row.onclick = () => openChat(d.id, name);
+      row.dataset.uid = d.id;
+      el("span", "badge", "", row);
+      showBadges();
+      card(d.id).then(c => {
+        if (c.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = c.photo; }
+        if (c.about && last.textContent === "Tap to chat") last.textContent = c.about;
+        if (!prefs.hideSeen && seenText(c) === "online") av.classList.add("on");
+      });
+      rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), async s => {
+        const m = s.docs[0] && (await plain(idWith(d.id), s.docs[0])).data();
+        if (!m) return;
+        last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.loc ? "📍 Location" : m.text;
+        at.textContent = time(m);
+        row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
+      }, fail));
+    });
+  }, fail));
+}
+
+function savedIds() { try { return new Set(JSON.parse(localStorage.getItem("saved-" + auth.currentUser.uid)) ?? []); } catch (e) { return new Set(); } }
+function market(gigs) {
+  $("sell").reset(); delete $("sell").dataset.edit;
+  $("sell").dataset.kind = gigs ? "gig" : "item";
+  $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
+  $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
+  $("photo").hidden = gigs;
+  $("desc").placeholder = gigs ? "Description: what needs doing, when, and where" : "Description: condition, size, details";
+  $("sellclose").onclick = () => { $("sell").reset(); delete $("sell").dataset.edit; $("sell").querySelector("button").textContent = "Post"; $("sell").hidden = true; };
+  $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
+  let region = "", order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
+  const cats = gigs ? ["Delivery", "Cleaning", "Tech", "Tutoring", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
+  $("cat").replaceChildren(...cats.map(c => new Option(c)));
+  list.className = gigs ? "store" : "shop";
+  const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
+  const draw = () => {
+    list.replaceChildren();
+    const tabs = el("div", "tabs", "");
+    for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
+    const tiles = el("div", "tiles", "");
+    for (const c of ["All", ...cats]) {
+      const tile = el("button", c === cat ? "on" : "", "", tiles);
+      el("span", "", icons[c] ?? (gigs ? "💼" : "🛒"), tile); el("small", "", c, tile);
+      tile.onclick = () => { cat = c; draw(); };
+    }
+    el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
+    const posts = latest.docs.filter(d => {
+      const m = d.data();
+      return (m.kind ?? "item") === (gigs ? "gig" : "item") && !blocked.has(m.seller) && (!region || m.state === region)
+        && (cat === "All" || (m.cat ?? "Other") === cat) && (shelf !== "Saved" || saved.has(d.id)) && (shelf !== "Mine" || m.seller === auth.currentUser.uid);
+    }).sort((a, b) => (a.data().status === "sold") - (b.data().status === "sold") || featured(b) - featured(a));
+    if (order !== "Newest") posts.sort((x, y) => (order === "Price: low" ? 1 : -1) * (amount(x) - amount(y)));
+    const tools = el("div", "tools", "");
+    el("b", "", `${posts.length} ${gigs ? "jobs" : "results"}`, tools);
+    const place = el("select", "", "", tools);
+    place.setAttribute("aria-label", "State");
+    place.append(new Option("All states", ""), ...states.map(x => new Option(x)));
+    place.value = region; place.onchange = () => { region = place.value; draw(); };
+    const sort = el("select", "", "", tools);
+    sort.setAttribute("aria-label", "Sort");
+    sort.append(...["Newest", "Price: low", "Price: high"].map(x => new Option(x)));
+    sort.value = order; sort.onchange = () => { order = sort.value; draw(); };
+    if (!posts.length) empty(gigs ? "💼" : "🛍️", shelf === "Saved" ? "Tap ♡ on a post to save it here." : shelf === "Mine" ? "You haven't posted anything yet." : "Nothing here yet. Be the first to post.");
+    posts.forEach(d => {
+      const m = d.data(), box = el("div", gigs ? "item card gig" : "item card", "");
+      if (!gigs) {
+        const media = el("div", "media", icons[m.cat] ?? "📦", box);
+        if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
+      }
+      const info = el("div", "cardinfo", "", box);
+      if (featured(d)) el("span", "tag", "Featured", info);
+      if (m.status && m.status !== "available") el("span", "tag state-" + m.status, statusName(m.status, gigs), info);
+      el("div", "title", m.what, info); el("div", "price", m.price, info);
+      el("div", "meta", `📍 ${m.where}`, info); el("div", "meta", `${m.name} · ${ago(m)}`, info);
+      if (gigs) el("span", "pill", m.cat ?? "Other", info);
+      el("button", "heart", saved.has(d.id) ? "♥" : "♡", box).onclick = e => {
+        e.stopPropagation();
+        saved.has(d.id) ? saved.delete(d.id) : saved.add(d.id);
+        try { localStorage.setItem("saved-" + auth.currentUser.uid, JSON.stringify([...saved])); } catch (x) {}
+        draw();
+      };
+      box.tabIndex = 0; box.onclick = () => detail(d);
+    });
+    if (latest.size >= size) el("button", "chip", "Load more").onclick = () => { size += 20; listen(); };
+    search();
+  };
+  let size = 20, unsub;
+  const listen = () => { unsub?.(); unsub = onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(size)), snap => { latest = snap; draw(); }, fail); };
+  stops.push(() => unsub?.());
+  listen();
+}
+function search() {
+  const term = $("find").value.toLowerCase();
+  list.querySelectorAll(".row, .item").forEach(r => r.hidden = !r.textContent.toLowerCase().includes(term));
+}
+
+async function shrink(file, max = 700, quality = 0.7) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = img.width * k; c.height = img.height * k;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality);
+}
+
+const states = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara","Outside Nigeria"];
+$("region").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
+const statusName = (status, gig) => ({available: gig ? "Open" : "Available", reserved: gig ? "In talks" : "Reserved", sold: gig ? "Filled" : "Sold"})[status ?? "available"];
+async function removeListing(ref) { await wipe(collection(ref, "photos")); await deleteDoc(ref); }
+$("sell").onsubmit = async e => {
+  e.preventDefault();
+  const form = $("sell"), button = e.submitter, kind = form.dataset.kind, id = form.dataset.edit;
+  const files = kind === "item" ? [...$("photo").files].slice(0, 4) : [];
+  button.disabled = true; button.textContent = "Publishing…";
+  try {
+    const city = $("where").value.trim(), state = $("region").value;
+    const data = {cat: $("cat").value, what: $("what").value.trim(), price: $("price").value.trim(), desc: $("desc").value.trim(), state, city, where: city + ", " + state};
+    if (files.length) { data.photo = await shrink(files[0], 360, 0.6); data.count = files.length; }
+    let ref;
+    if (id) { ref = doc(db, "listings", id); await updateDoc(ref, data); }
+    else ref = await addDoc(collection(db, "listings"), {photo: "", count: 0, ...data, kind, status: "available",
+      seller: auth.currentUser.uid, name: auth.currentUser.displayName || "Seller", at: serverTimestamp()});
+    if (files.length) {
+      await wipe(collection(ref, "photos"));
+      for (const [n, file] of files.entries()) await setDoc(doc(ref, "photos", String(n)), {data: await shrink(file, 900, 0.65)});
+    }
+    form.reset(); form.hidden = true; delete form.dataset.edit;
+  } catch (x) { fail(x); }
+  button.disabled = false; button.textContent = "Post";
+};
+
+const statusOf = uid => collection(db, "users", uid, "status");
+
+async function statuses() {
+  const v = view, me = auth.currentUser.uid;
+  el("p", "note", "Loading…");
+  const contacts = (await getDocs(contactsOf(me))).docs.map(d => d.id);
+  const all = (await Promise.all([me, ...contacts].map(async id => {
+    try {
+      const [who, posts, c] = await Promise.all([getDoc(doc(db, "users", id)), getDocs(query(statusOf(id), orderBy("at", "desc"), limit(10))), card(id)]);
+      return posts.docs.map(d => ({d, id, photo: c.photo, name: id === me ? "My vibes" : who.data()?.name}));
+    } catch (e) { return []; }
+  }))).flat();
+  if (v !== view) return;
+  list.replaceChildren();
+  const fresh = all.filter(x => x.name && Date.now() - (x.d.data().at?.toMillis() ?? Date.now()) < 86400000)
+    .sort((a, b) => (a.d.data().at?.toMillis() ?? 0) - (b.d.data().at?.toMillis() ?? 0));
+  const groups = new Map([[me, []]]);
+  fresh.forEach(x => groups.set(x.id, [...(groups.get(x.id) ?? []), x]));
+  groups.forEach((items, id) => {
+    const latest = items.at(-1), row = el("button", "row", "");
+    const av = el("span", latest ? "av ring" : "av", latest ? latest.name[0] : "+", row);
+    if (latest?.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = latest.photo; }
+    if (latest && seen(latest.d.id)) av.classList.add("seen");
+    const info = el("div", "info", "", row);
+    el("b", "", id === me ? "My vibes" : latest.name, info);
+    el("div", "", latest ? time(latest.d.data()) : "Tap to add your vibes", info);
+    row.onclick = () => latest ? (av.classList.add("seen"), play(items, 0)) : composer();
+  });
+  el("button", "act", "+ Add vibes").onclick = composer;
+}
+
+let vtimer;
+function seen(id, mark) {
+  try {
+    if (mark) localStorage.setItem("seen-" + id, "1");
+    return !!localStorage.getItem("seen-" + id);
+  } catch (e) { return false; }
+}
+function closeViewer() { clearTimeout(vtimer); $("viewer").hidden = true; }
+function play(items, i) {
+  clearTimeout(vtimer);
+  if (i >= items.length) return closeViewer();
+  const {d, id, name} = items[i], m = d.data(), photo = m.photo?.startsWith("data:image/");
+  seen(d.id, true);
+  $("bars").replaceChildren();
+  items.forEach((x, n) => el("i", n < i ? "done" : n === i ? "now" : "", "", $("bars")));
+  $("vname").textContent = name + " · " + time(m);
+  $("vimg").hidden = !photo;
+  if (photo) $("vimg").src = m.photo;
+  $("vtext").textContent = m.text;
+  $("vremove").hidden = id !== auth.currentUser.uid;
+  $("vremove").onclick = () => { closeViewer(); removeStatus(d.ref).then(() => home("Vibes")).catch(fail); };
+  $("vbody").onclick = e => play(items, e.clientX < innerWidth / 3 ? Math.max(0, i - 1) : i + 1);
+  if (id !== auth.currentUser.uid && !prefs.noViews)
+    setDoc(doc(d.ref, "views", auth.currentUser.uid), {name: auth.currentUser.displayName || "Oya user", at: serverTimestamp()}).catch(() => {});
+  $("vseen").hidden = true;
+  if (id === auth.currentUser.uid && !prefs.noViews) {
+    const token = d.id;
+    $("vseen").dataset.id = token;
+    getDocs(collection(d.ref, "views")).then(snap => {
+      if ($("vseen").dataset.id !== token) return;
+      $("vseen").hidden = false;
+      $("vseen").textContent = "👁 " + snap.size + " viewed";
+      $("vseen").onclick = () => { clearTimeout(vtimer); alert(snap.docs.map(v => v.data().name).join("\n") || "No views yet."); };
+    }).catch(fail);
+  }
+  $("viewer").hidden = false;
+  vtimer = setTimeout(() => play(items, i + 1), 5000);
+}
+$("vclose").onclick = closeViewer;
+
+$("story").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter, text = $("saytext").value.trim(), file = $("saypic").files[0];
+  if (!text && !file) return;
+  button.disabled = true;
+  try {
+    const me = auth.currentUser.uid;
+    const post = {text, photo: file ? await shrink(file, 560, 0.65) : "", at: serverTimestamp()};
+    await addDoc(statusOf(me), post);
+    $("story").reset(); home("Vibes");
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+
+function composer() {
+  const form = $("story");
+  form.hidden = !form.hidden;
+}
+
+$("find").oninput = search;
+$("prof").onclick = async () => {
+  const c = await card(auth.currentUser.uid);
+  $("myav").hidden = !c.photo; if (c.photo) $("myav").src = c.photo;
+  $("pdel").hidden = !c.photo;
+  $("pname").value = prefs.name ?? auth.currentUser.displayName ?? ""; $("pabout").value = c.about ?? "";
+  $("profile").hidden = false;
+};
+$("pclose").onclick = () => $("profile").hidden = true;
+$("profile").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("pname").value.trim(), file = $("ppic").files[0];
+  if (!name) return;
+  try {
+    const data = {about: $("pabout").value.trim()};
+    if (file) data.photo = await shrink(file);
+    await updateProfile(auth.currentUser, {displayName: name});
+    await saveCard(data);
+    await setDoc(doc(db, "users", auth.currentUser.uid), {name}, {merge: true});
+    $("profile").reset(); $("profile").hidden = true;
+  } catch (x) { fail(x); }
+};
+
+const metaRef = (chat, uid) => doc(db, "chats", chat, "meta", uid);
+let typedAt = 0;
+function openChat(uid, name) {
+  screen(name, true);
+  $("callbtn").onclick = () => startCall(uid, name, false);
+  $("vidbtn").onclick = () => startCall(uid, name, true);
+  $("more").onclick = () => {
+    const ref = doc(db, "users", auth.currentUser.uid, "blocked", uid), was = blocked.has(uid);
+    $("blockbtn").textContent = (was ? "Unblock " : "Block ") + name;
+    $("blockbtn").onclick = () => { (was ? deleteDoc(ref) : setDoc(ref, {at: serverTimestamp()})).catch(fail); $("menu").hidden = true; };
+    $("reportbtn").onclick = () => report(uid, "");
+    $("menu").hidden = false;
+  };
+  chatId = idWith(uid);
+  addContact(uid);
+  $("accepttext").textContent = `Add ${name}? They can then call you and see your Vibes.`;
+  $("acceptbtn").onclick = () => accept(uid);
+  stops.push(onSnapshot(doc(db, "users", auth.currentUser.uid, "contacts", uid), d => $("acceptbar").hidden = d.data()?.mine === true, () => {}));
+  $("locbtn").onclick = () => shareLocation(idWith(uid));
+  let presence = {}, isTyping = false;
+  const header = () => {
+    $("title").textContent = "";
+    const face = el("span", "av", name[0].toUpperCase(), $("title"));
+    if (presence.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = presence.photo; }
+    const label = el("span", "", name, $("title"));
+    const sub = isTyping ? "typing…" : prefs.hideSeen ? "" : seenText(presence);
+    if (sub) el("small", "sub", sub, label);
+  };
+  $("title").className = "peer";
+  $("title").onclick = () => profile(uid, name);
+  const wall = () => { try { return Number(localStorage.getItem("wall")) || 0; } catch (e) { return 0; } };
+  list.dataset.wall = wall();
+  $("wallbtn").onclick = () => {
+    const next = (wall() + 1) % 4;
+    try { localStorage.setItem("wall", next); } catch (e) {}
+    list.dataset.wall = next; $("menu").hidden = true;
+  };
+  stops.push(onSnapshot(cardRef(uid), d => { presence = d.data() ?? {}; header(); }, () => {}));
+  const tick = setInterval(header, 30000);
+  stops.push(() => clearInterval(tick));
+  const id = chatId, me = auth.currentUser.uid;
+  let msgs, secure, seq = 0, readAt = 0, lastTyping, lastSeen, timer;
+  const draw = () => {
+    if (!msgs) return;
+    list.replaceChildren();
+    if (secure !== undefined) {
+      const note = el("button", "day", secure ? "🔒 New messages are end-to-end encrypted" : stored ? "🔓 Not encrypted" : "🔓 Not encrypted · tap to turn on");
+      if (!stored) note.onclick = () => setupKeys(me, true);
+    }
+    if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
+    let day = "";
+    msgs.forEach(d => {
+      const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
+      const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
+      if (label !== day) el("div", "day", day = label);
+      const b = el("div", mine ? "msg me" : "msg", "");
+      if (m.reply) {
+        const quote = el("div", "quote", "", b);
+        el("b", "", m.reply.from === me ? "You" : name, quote); el("div", "", m.reply.text, quote);
+      }
+      if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
+      if (m.loc) place(b, m.loc);
+      else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
+      else words(b, m.text);
+      const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
+      el("small", "", (m.enc ? "🔒 " : "") + (m.edited ? "edited · " : "") + time(m) + tick, b);
+      const reacts = Object.values(m.react ?? {}).filter(Boolean);
+      if (reacts.length) el("span", "react", reacts.join(""), b);
+      b.onclick = e => {
+        $("mreply").hidden = false; $("mfwd").onclick = () => forward(m);
+        $("mreply").onclick = () => {
+          $("msgmenu").hidden = true;
+          replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : m.loc ? "📍 Location" : "📷 Photo")).slice(0, 120)};
+          $("replytext").textContent = "Replying: " + replyTo.text;
+          $("replybar").hidden = false; $("text").focus();
+        };
+        $("reacts").replaceChildren();
+        for (const r of ["❤️", "👍", "😂", "🔥", "🙏"]) el("button", "", r, $("reacts")).onclick = () => {
+          $("msgmenu").hidden = true;
+          updateDoc(d.ref, {["react." + me]: m.react?.[me] === r ? "" : r}).catch(fail);
+        };
+        $("medit").hidden = !mine || !m.text || m.locked; $("mdel").hidden = !mine;
+        $("medit").onclick = () => {
+          $("msgmenu").hidden = true;
+          const text = prompt("Edit message", m.text)?.trim().slice(0, 2000);
+          if (text && text !== m.text) {
+            if (!m.enc) updateDoc(d.ref, {text, edited: true}).catch(fail);
+            else seal(id, {text, reply: m.reply, forwarded: m.forwarded}).then(x => x && updateDoc(d.ref, {...x, edited: true})).catch(fail);
+          }
+        };
+        $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
+        $("msgmenu").hidden = false;
+      };
+    });
+  };
+  keys.delete(id);
+  const v0 = view;
+  chatKey(id).then(k => { if (v0 === view) { secure = !!k; draw(); } }).catch(() => {});
+  let count = 50, older = false, unsub;
+  stops.push(() => unsub?.());
+  const listen = () => { unsub?.(); unsub = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(count)), async snap => {
+    const turn = ++seq, got = await Promise.all([...snap.docs].reverse().map(d => plain(id, d)));
+    if (turn !== seq || v0 !== view) return;
+    msgs = got; draw();
+    list.scrollTop = older ? 0 : list.scrollHeight;
+    older = false;
+    const newest = msgs.at(-1);
+    if (!newest || document.hidden) return;
+    markRead(id, newest.data().at?.toMillis() ?? Date.now()); unread[uid] = 0; showBadges();
+    if (!prefs.noReads && newest.data().from === uid && newest.id !== lastSeen) {
+      lastSeen = newest.id;
+      setDoc(metaRef(id, me), {read: serverTimestamp()}, {merge: true}).catch(() => {});
+    }
+  }, fail); };
+  listen();
+  stops.push(() => clearTimeout(timer));
+  stops.push(onSnapshot(metaRef(id, uid), d => {
+    const m = d.data() ?? {}, typing = m.typing?.toMillis() ?? 0;
+    readAt = m.read?.toMillis() ?? 0;
+    if (lastTyping !== undefined && typing && typing !== lastTyping) {
+      isTyping = true; header();
+      clearTimeout(timer); timer = setTimeout(() => { isTyping = false; header(); }, 4000);
+    }
+    lastTyping = typing; draw();
+  }, () => {}));
+}
+
+async function dash() {
+  const v = view, me = auth.currentUser.uid, hour = new Date().getHours();
+  try {
+    const contacts = (await getDocs(contactsOf(me))).docs.map(d => d.id);
+    const newest = (ref, n) => getDocs(query(ref, orderBy("at", "desc"), limit(n)));
+    const people = await Promise.all([me, ...contacts].map(async id => {
+      const [u, st, msg] = await Promise.all([getDoc(doc(db, "users", id)),
+        newest(statusOf(id), 5).catch(() => ({docs: []})), id === me ? null : newest(messages(idWith(id)), 1)]);
+      const name = u.data()?.name, m = msg?.docs[0] ? (await plain(idWith(id), msg.docs[0])).data() : undefined;
+      const vibes = st.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000).reverse().map(d => ({d, id, name}));
+      return {id, name, m, vibes};
+    }));
+    const posts = (await newest(collection(db, "listings"), 12)).docs.filter(d => !blocked.has(d.data().seller));
+    if (v !== view) return;
+    list.replaceChildren();
+    const hero = el("div", "hero", "");
+    el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
+    el("h2", "", auth.currentUser.displayName || "Welcome", hero);
+    const actions = el("div", "actions", "");
+    const action = (icon, label, run) => {
+      const b = el("button", "", "", actions);
+      b.innerHTML = `<span><svg viewBox="0 0 24 24"><path d="${icon}"/></svg></span>`;
+      el("small", "", label, b); b.onclick = run;
+    };
+    action("M16 19a6 6 0 0 0-12 0M10 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM19 7v6M16 10h6", "Invite", invite);
+    action("M12 5v14M5 12h14", "Add vibe", composer);
+    action("M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0", "Sell", () => { home("Market"); $("sell").hidden = false; });
+    action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post gig", () => { home("Gigs"); $("sell").hidden = false; });
+    const stories = el("div", "stories", "");
+    for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
+      const b = el("button", "story", "", stories);
+      el("span", p.vibes.length ? "av ring" : "av", p.id === me && !p.vibes.length ? "+" : p.name, b).textContent = p.id === me && !p.vibes.length ? "+" : p.name[0];
+      el("small", "", p.id === me ? "You" : p.name, b);
+      b.onclick = () => p.vibes.length ? play(p.vibes, 0) : composer();
+    }
+    el("button", "chip", "All Vibes", stories).onclick = () => home("Vibes");
+    el("h3", "", "Recent chats");
+    const recent = people.filter(p => p.name && p.m && !bizIds.has(p.id)).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
+    if (!recent.length) el("button", "chip", "Invite a friend to start chatting").onclick = invite;
+    recent.forEach(p => {
+      const row = el("button", "row", "");
+      el("span", "av", p.name[0], row);
+      const info = el("div", "info", "", row);
+      el("b", "", p.name, info);
+      el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.loc ? "📍 Location" : p.m.text, info);
+      row.onclick = () => openChat(p.id, p.name);
+    });
+    const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(10))).catch(() => ({docs: []}))).docs.map(d => d.data());
+    if (v !== view) return;
+    const events = [
+      ...calls.filter(m => !m.out && !m.answered).map(m => ({icon: "📞", text: `Missed call from ${m.name}`, m, run: () => home("Calls")})),
+      ...people.filter(p => p.id !== me && p.vibes.length).map(p => ({icon: "✨", text: `${p.name} shared a vibe`, m: p.vibes.at(-1).d.data(), run: () => play(p.vibes, 0)})),
+      ...posts.filter(d => d.data().seller !== me).slice(0, 3).map(d => ({icon: d.data().kind === "gig" ? "💼" : "🛍️", text: `${d.data().name} posted ${d.data().what}`, m: d.data(), run: () => detail(d)}))
+    ].sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 5);
+    el("h3", "", "Activity");
+    if (!events.length) el("p", "note", "Quiet for now. Invite friends to see what they share.");
+    events.forEach(x => {
+      const row = el("button", "event", "");
+      el("span", "", x.icon, row);
+      const info = el("div", "cardinfo", "", row);
+      el("div", "", x.text, info); el("div", "meta", ago(x.m), info);
+      row.onclick = x.run;
+    });
+    for (const [kind, title, tab] of [["item", "Fresh in Market", "Market"], ["gig", "Latest gigs", "Gigs"]]) {
+      el("h3", "", title);
+      const grid = el("div", "grid", ""), some = posts.filter(d => (d.data().kind ?? "item") === kind).slice(0, 4);
+      if (!some.length) el("button", "chip", "Be the first to post", grid).onclick = () => home(tab);
+      some.forEach(d => {
+        const m = d.data(), card = el("button", "mini", "", grid);
+        if (m.photo?.startsWith("data:image/")) el("img", "", "", card).src = m.photo;
+        el("div", "", m.what, card); el("b", "", m.price, card);
+        card.onclick = () => detail(d);
+      });
+    }
+    el("p", "note", "Oya version 33");
+  } catch (e) { fail(e); }
+}
+
+$("text").addEventListener("input", () => {
+  if (chatId.startsWith("g:") || Date.now() - typedAt < 3000) return;
+  typedAt = Date.now();
+  setDoc(metaRef(chatId, auth.currentUser.uid), {typing: serverTimestamp()}, {merge: true}).catch(() => {});
+});
+
+const players = {}, plainOk = new Set();
+let replyTo = null;
+function send(data, id = chatId) {
+  const body = {...data, ...(id === chatId && replyTo ? {reply: replyTo} : {})};
+  replyTo = null; $("replybar").hidden = true;
+  return (async () => {
+    const sealed = id.startsWith("g:") ? null : await seal(id, body);
+    if (!id.startsWith("g:")) {
+      if (!sealed && stored && !plainOk.has(id)) {
+        if (!confirm("This message will NOT be encrypted. Send it anyway?")) return;
+        plainOk.add(id);
+      }
+      const peer = id.split("_").find(u => u !== auth.currentUser.uid);
+      if (!bizIds.has(peer)) accept(peer);
+    }
+    await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
+  })().catch(fail);
+}
+let myKey = null, keyReady = Promise.resolve(), stored;
+const keys = new Map(), curve = {name: "ECDH", namedCurve: "P-256"};
+const keyRef = uid => doc(db, "users", uid, "private", "key");
+function vault(mode, job) {
+  return new Promise((done, no) => {
+    const db1 = indexedDB.open("oya-keys", 1);
+    db1.onupgradeneeded = () => db1.result.createObjectStore("keys");
+    db1.onerror = () => no(db1.error);
+    db1.onsuccess = () => {
+      const req = job(db1.result.transaction("keys", mode).objectStore("keys"));
+      req.onsuccess = () => done(req.result); req.onerror = () => no(req.error);
+    };
+  });
+}
+async function passKey(password, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+async function keep(uid, jwk, x) {
+  myKey = await crypto.subtle.importKey("jwk", jwk, curve, false, ["deriveKey"]);
+  keys.clear();
+  await vault("readwrite", store => store.put({key: myKey, x}, uid)).catch(() => {});
+}
+function askPassword() {
+  $("ltitle").textContent = stored ? "Unlock your chats" : "Protect your chats";
+  $("ltext").textContent = stored ? "Enter your recovery password to read encrypted chats on this device."
+    : "Create a recovery password, different from your login one. Write it down: we cannot reset it, and without it a new phone cannot read old chats.";
+  $("lfresh").hidden = !stored; $("lpass").value = ""; $("lock").hidden = false;
+}
+async function setupKeys(uid, asked) {
+  try {
+    stored = (await getDoc(keyRef(uid))).data();
+    const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
+    if (saved && saved.x === stored?.x) myKey = saved.key; else if (stored || asked) askPassword();
+    return "";
+  } catch (e) { return e.code || e.message; }
+}
+$("e2ebtn").onclick = async () => {
+  const error = await setupKeys(auth.currentUser.uid, true);
+  if (error) return alert(error === "permission-denied" ? "Publish the latest Firebase rules, then try again." : "Could not open encryption: " + error);
+  if (myKey && $("lock").hidden) alert("Encryption is already set up on this phone.");
+  else $("profile").hidden = true;
+}
+$("llater").onclick = () => $("lock").hidden = true;
+$("lfresh").onclick = () => { if (confirm("Old encrypted messages will become unreadable. Continue?")) { stored = null; askPassword(); } };
+$("lock").onsubmit = async e => {
+  e.preventDefault();
+  const uid = auth.currentUser.uid, password = $("lpass").value, button = e.submitter;
+  button.disabled = true;
+  try {
+    if (stored) {
+      const raw = await crypto.subtle.decrypt({name: "AES-GCM", iv: stored.iv.toUint8Array()}, await passKey(password, stored.salt.toUint8Array()), stored.data.toUint8Array());
+      await keep(uid, JSON.parse(new TextDecoder().decode(raw)), stored.x);
+    } else {
+      const pair = await crypto.subtle.generateKey(curve, true, ["deriveKey"]);
+      const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey), pub = await crypto.subtle.exportKey("jwk", pair.publicKey);
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({name: "AES-GCM", iv}, await passKey(password, salt), new TextEncoder().encode(JSON.stringify(jwk)));
+      await setDoc(keyRef(uid), {salt: Bytes.fromUint8Array(salt), iv: Bytes.fromUint8Array(iv), data: Bytes.fromUint8Array(new Uint8Array(data)), x: pub.x});
+      await setDoc(doc(db, "users", uid), {pub}, {merge: true});
+      await keep(uid, jwk, pub.x);
+    }
+    $("lock").hidden = true; home("Chats");
+  } catch (x) { alert(x.name === "OperationError" ? "Wrong recovery password." : "Could not set up encryption: " + (x.code || x.message)); }
+  button.disabled = false;
+};
+async function chatKey(chat) {
+  await keyReady;
+  if (!myKey) return null;
+  if (!keys.has(chat)) {
+    const peer = chat.split("_").find(u => u !== auth.currentUser.uid);
+    const pub = (await getDoc(doc(db, "users", peer))).data()?.pub;
+    if (!pub) return null;
+    const theirs = await crypto.subtle.importKey("jwk", pub, curve, false, []);
+    keys.set(chat, await crypto.subtle.deriveKey({name: "ECDH", public: theirs}, myKey, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]));
+  }
+  return keys.get(chat);
+}
+async function seal(chat, body) {
+  const key = await chatKey(chat);
+  if (!key) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(body)));
+  return {enc: Bytes.fromUint8Array(new Uint8Array(enc)), iv: Bytes.fromUint8Array(iv)};
+}
+async function plain(chat, d) {
+  let m = d.data();
+  if (m.enc) {
+    try {
+      const raw = await crypto.subtle.decrypt({name: "AES-GCM", iv: m.iv.toUint8Array()}, await chatKey(chat), m.enc.toUint8Array());
+      m = {...m, ...JSON.parse(new TextDecoder().decode(raw))};
+    } catch (e) { m = {...m, text: "🔒 Encrypted message", locked: true}; }
+  }
+  return {id: d.id, ref: d.ref, data: () => m};
+}
+$("replyx").onclick = () => { replyTo = null; $("replybar").hidden = true; };
+$("fclose").onclick = () => $("friend").hidden = true;
+
+function voice(bubble, id, m) {
+  const a = players[id] ??= new Audio(m.audio);
+  const box = el("div", "voice", "", bubble), button = el("button", "", "▶", box), wave = el("span", "wave", "", box);
+  for (let i = 0; i < 24; i++) el("i", "", "", wave).style.height = 6 + (id.charCodeAt(i % id.length) * (i + 3)) % 18 + "px";
+  const length = el("span", "", m.secs ? span(m.secs) : "", box);
+  const paint = () => {
+    const total = m.secs || (isFinite(a.duration) ? a.duration : 0), part = total ? a.currentTime / total : 0;
+    button.textContent = a.paused ? "▶" : "❚❚";
+    [...wave.children].forEach((bar, i) => bar.classList.toggle("played", i / 24 < part));
+    length.textContent = !a.paused ? span(a.currentTime) : m.secs ? span(m.secs) : "";
+  };
+  a.ontimeupdate = a.onplay = a.onpause = a.onended = paint;
+  paint();
+  button.onclick = e => {
+    e.stopPropagation();
+    if (!a.paused) return a.pause();
+    Object.values(players).forEach(p => p.pause());
+    a.play().catch(() => alert("This voice note can't play on this phone."));
+  };
+}
+
+async function record() {
+  const id = chatId;
+  const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  const r = new MediaRecorder(stream, {audioBitsPerSecond: 24000}), parts = [];
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearTimeout(r.timer);
+    rec = null; setGo("mic"); $("text").placeholder = "Message";
+    if (r.cancelled) return;
+    const file = new FileReader();
+    file.onload = () => file.result.length < 900000 ? send({audio: file.result, secs: Math.max(1, Math.round((Date.now() - r.started) / 1000))}, id) : alert("Voice note too long.");
+    file.readAsDataURL(new Blob(parts, {type: r.mimeType || "audio/webm"}));
+  };
+  r.start(); r.started = Date.now(); rec = r;
+  r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
+  setGo("stop"); $("text").placeholder = "Recording… tap stop to send";
+}
+
+let call = null, stopRinging = null;
+
+function showCall(name, state, incoming) {
+  $("call").classList.toggle("video", !!call?.video);
+  $("who").textContent = name; $("callav").textContent = name[0].toUpperCase(); $("state").textContent = state;
+  $("answer").hidden = !incoming; $("call").hidden = false;
+  $("mute").hidden = $("camoff").hidden = $("flip").hidden = true;
+  face("mute", "mic", "Mute"); face("camoff", "vidbtn", "Camera off"); face("flip", "flip", "Flip");
+  face("answer", "callbtn", "Answer"); face("hang", "callbtn", incoming ? "Decline" : "End");
+}
+
+function endCall(remove = true) {
+  const c = call;
+  if (!c) return;
+  call = null;
+  stopRing();
+  c.stop?.(); clearTimeout(c.timer); clearInterval(c.clock);
+  if (c.since && c.ref && auth.currentUser) updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true, secs: Math.round((Date.now() - c.since) / 1000)}).catch(() => {});
+  c.mic?.getTracks().forEach(t => t.stop()); c.pc?.close();
+  if (remove && c.ref) deleteDoc(c.ref).catch(() => {});
+  $("remote").srcObject = $("mine").srcObject = null; $("call").hidden = true;
+}
+
+async function connect(c) {
+  const mic = await navigator.mediaDevices.getUserMedia({audio: true, video: c.video ? {facingMode: "user", width: {ideal: 480}} : false});
+  if (c !== call) { mic.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
+  c.mic = mic;
+  $("mute").hidden = false; $("camoff").hidden = $("flip").hidden = !c.video;
+  if (c.video) $("mine").srcObject = mic;
+  c.pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+  mic.getTracks().forEach(t => c.pc.addTrack(t, mic));
+  c.pc.ontrack = e => { $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {}); };
+  c.pc.onconnectionstatechange = () => {
+    if (c.pc.connectionState === "connected" && c === call) {
+      clearTimeout(c.timer); $("state").textContent = "Connected";
+      c.since ??= Date.now();
+      clearInterval(c.clock);
+      c.clock = setInterval(() => $("state").textContent = span((Date.now() - c.since) / 1000), 1000);
+    }
+    if (c.pc.connectionState === "failed") $("state").textContent = "Could not connect. Try Wi-Fi.";
+  };
+}
+
+const gathered = pc => new Promise(done => {
+  if (pc.iceGatheringState === "complete") return done();
+  pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && done());
+  setTimeout(done, 3000);
+});
+
+function callFailed(c, e) {
+  if (c !== call) return;
+  endCall();
+  if (e.code === "permission-denied") return alert("You can call once they add you to their contacts or reply to you.");
+  if (e.name === "NotAllowedError") return alert("Allow the microphone (and camera for video) in your browser's site settings, then try again.");
+  alert("Call failed: " + (e.code || e.message));
+}
+
+async function startCall(uid, name, video) {
+  if (call) return;
+  const c = call = {video};
+  showCall(name, "Calling…", false);
+  try {
+    await connect(c);
+    await c.pc.setLocalDescription(await c.pc.createOffer());
+    await gathered(c.pc);
+    if (c !== call) return;
+    c.ref = doc(collection(db, "calls"));
+    await setDoc(c.ref, {from: auth.currentUser.uid, to: uid, name: auth.currentUser.displayName || "Oya user",
+      offer: c.pc.localDescription.sdp, video, at: serverTimestamp()});
+    if (c !== call) return;
+    logCall(c.ref.id, uid, name, video);
+    c.timer = setTimeout(() => c === call && endCall(), 45000);
+    c.stop = onSnapshot(c.ref, snap => {
+      if (c !== call) return;
+      if (!snap.exists()) return endCall(false);
+      const sdp = snap.data().answer;
+      if (sdp && !c.answered) {
+        c.answered = true; updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true}).catch(() => {}); $("state").textContent = "Connecting…";
+        c.pc.setRemoteDescription({type: "answer", sdp}).catch(e => callFailed(c, e));
+      }
+    }, e => callFailed(c, e));
+  } catch (e) { callFailed(c, e); }
+}
+
+function listenForCalls(user) {
+  stopRinging = onSnapshot(query(collection(db, "calls"), where("to", "==", user.uid)), snap => {
+    snap.docChanges().forEach(({type, doc: d}) => {
+      const m = d.data();
+      if (type === "removed" && call?.ref?.id === d.id) endCall(false);
+      if (type === "added" && !call && !blocked.has(m.from) && Math.abs(Date.now() - (m.at?.toMillis() ?? 0)) < 120000) {
+        call = {ref: d.ref, offer: m.offer, video: !!m.video};
+        showCall(m.name, m.video ? "Incoming video call" : "Incoming voice call", true);
+        ring();
+      }
+    });
+  }, fail);
+}
+
+$("answer").onclick = async () => {
+  const c = call;
+  stopRing();
+  $("answer").hidden = true; $("state").textContent = "Connecting…";
+  try {
+    await connect(c);
+    await c.pc.setRemoteDescription({type: "offer", sdp: c.offer});
+    await c.pc.setLocalDescription(await c.pc.createAnswer());
+    await gathered(c.pc);
+    if (c === call) {
+      await updateDoc(c.ref, {answer: c.pc.localDescription.sdp});
+      updateDoc(logRef(auth.currentUser.uid, c.ref.id), {answered: true}).catch(() => {});
+    }
+  } catch (e) { callFailed(c, e); }
+};
+$("hang").onclick = () => endCall();
+
+let blocked = new Set(), stopBlocked = null;
+$("closemenu").onclick = () => $("menu").hidden = true;
+$("delno").onclick = () => $("del").hidden = true;
+
+async function report(about, item) {
+  const reason = prompt("Why are you reporting this?")?.trim();
+  if (!reason) return;
+  try {
+    await addDoc(collection(db, "reports"), {from: auth.currentUser.uid, about, item, reason: reason.slice(0, 500), at: serverTimestamp()});
+    $("menu").hidden = true;
+    alert("Report sent.");
+  } catch (e) { fail(e); }
+}
+
+$("del").onsubmit = async e => {
+  e.preventDefault();
+  const user = auth.currentUser, me = user.uid, button = e.submitter;
+  button.disabled = true;
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $("delpass").value));
+    for (const d of (await getDocs(query(collection(db, "listings"), where("seller", "==", me)))).docs) await removeListing(d.ref);
+    const ids = new Set([...(await getDocs(contactsOf(me))).docs.map(d => d.id), ...blocked]);
+    for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
+    for (const id of ids) await deleteDoc(doc(db, "users", id, "ratings", me)).catch(() => {});
+    for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
+    await deleteDoc(doc(db, "users", me, "card", "info"));
+    for (const g of (await getDocs(myGroups())).docs) {
+      await wipe(query(messages("g:" + g.id), where("from", "==", me)));
+      await updateDoc(g.ref, {members: arrayRemove(me)});
+    }
+    await deleteDoc(keyRef(me));
+    await wipe(contactsOf(me));
+    await wipe(collection(db, "users", me, "history"));
+    await wipe(collection(db, "users", me, "blocked"));
+    await setDoc(doc(db, "users", me), {deleted: true});
+    await deleteUser(user);
+    $("del").reset();
+    alert("Account deleted.");
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+
+$("cam").onclick = () => $("pic").click();
+$("pic").onchange = async () => {
+  const file = $("pic").files[0], id = chatId;
+  $("pic").value = "";
+  if (!file) return;
+  try {
+    const photo = await shrink(file);
+    if (photo.length > 900000) return alert("That photo is too large.");
+    send({photo}, id);
+  } catch (e) { alert("Could not open that photo."); }
+};
+
+let prefs = {}, stopPrefs = null;
+const cardRef = id => doc(db, "users", id, "card", "info");
+const card = id => getDoc(cardRef(id)).then(d => d.data() ?? {}).catch(() => ({}));
+async function saveCard(data) {
+  await setDoc(cardRef(auth.currentUser.uid), data, {merge: true});
+  await setDoc(doc(db, "users", auth.currentUser.uid), {photo: deleteField(), about: deleteField()}, {merge: true});
+}
+async function wipe(q) { for (const d of (await getDocs(q)).docs) await deleteDoc(d.ref); }
+async function removeStatus(ref) { await wipe(collection(ref, "views")); await deleteDoc(ref); }
+
+$("popen").onclick = () => {
+  $("profile").hidden = true; $("privacy").hidden = false;
+  $("pstatus").checked = !prefs.statusOff; $("pphoto").checked = !!prefs.cardPrivate; $("pviews").checked = !prefs.noViews; $("preads").checked = !prefs.noReads; $("pseen").checked = !prefs.hideSeen;
+  $("blist").replaceChildren();
+  if (!blocked.size) el("p", "", "Nobody", $("blist"));
+  blocked.forEach(async id => {
+    const name = (await getDoc(doc(db, "users", id))).data()?.name ?? "Deleted user";
+    const b = el("button", "", "Unblock " + name, $("blist"));
+    b.type = "button";
+    b.onclick = () => deleteDoc(doc(db, "users", auth.currentUser.uid, "blocked", id)).then(() => b.remove()).catch(fail);
+  });
+};
+$("pvclose").onclick = () => $("privacy").hidden = true;
+$("pvdel").onclick = () => { $("privacy").hidden = true; $("del").hidden = false; };
+$("privacy").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await setDoc(doc(db, "users", auth.currentUser.uid),
+      {statusOff: !$("pstatus").checked, cardPrivate: $("pphoto").checked, noViews: !$("pviews").checked, noReads: !$("preads").checked, hideSeen: !$("pseen").checked}, {merge: true});
+    if (!$("pseen").checked) await setDoc(cardRef(auth.currentUser.uid), {seen: deleteField(), online: deleteField()}, {merge: true});
+    $("privacy").hidden = true;
+  } catch (x) { fail(x); }
+};
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "Use white theme" : "Use dark theme";
+  try { localStorage.setItem("theme", theme); } catch (e) {}
+}
+let savedTheme = "light";
+try { savedTheme = localStorage.getItem("theme") || "light"; } catch (e) {}
+setTheme(savedTheme);
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+const ICONS = {
+  flip: "M4 12a8 8 0 0 1 14-5l2 2V4M20 12a8 8 0 0 1-14 5l-2-2v5",
+  bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4",
+  back: "M19 12H5M11 6l-6 6 6 6", more: "M12 5h.01M12 12h.01M12 19h.01",
+  prof: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0", callbtn: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+  vidbtn: "M3 6h12v12H3ZM15 10l6-3v10l-6-3", cam: "M4 7h4l2-3h4l2 3h4v13H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", send: "M4 12 20 4l-6 16-3-7Z", stop: "M7 7h10v10H7Z"
+};
+const svg = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
+function setGo(k) { $("go").innerHTML = svg(k); }
+for (const id of ["back", "more", "bell", "prof", "callbtn", "vidbtn", "cam"]) $(id).innerHTML = svg(id);
+setGo("mic");
+
+const logRef = (uid, id) => doc(db, "users", uid, "history", id);
+function logCall(id, uid, name, video) {
+  const me = auth.currentUser.uid, base = {video, answered: false, at: serverTimestamp()};
+  setDoc(logRef(me, id), {...base, other: uid, name, out: true}).catch(() => {});
+  setDoc(logRef(uid, id), {...base, other: me, name: auth.currentUser.displayName || "Oya user", out: false}).catch(() => {});
+}
+function span(seconds) {
+  const t = Math.floor(seconds), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, two = n => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`;
+}
+function callLog() {
+  const log = collection(db, "users", auth.currentUser.uid, "history");
+  let only = "All", latest;
+  markRead("calls", Date.now()); missed = 0; showBadges();
+  const draw = () => {
+    list.replaceChildren();
+    const chips = el("div", "chips", "");
+    for (const c of ["All", "Missed"]) el("button", c === only ? "chip on" : "chip", c, chips).onclick = () => { only = c; draw(); };
+    const docs = latest.docs.filter(d => only === "All" || (!d.data().out && !d.data().answered));
+    if (!docs.length) return empty("📞", only === "All" ? "No calls yet. Open a chat and tap the phone icon." : "No missed calls.");
+    docs.forEach(d => {
+      const m = d.data(), row = el("button", "row", ""), missed = !m.out && !m.answered;
+      el("span", "av", (m.name || "?")[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", m.name, info);
+      const kind = m.out ? (m.answered ? "↗ Outgoing" : "↗ No answer") : (missed ? "↙ Missed" : "↙ Incoming");
+      const date = (m.at?.toDate() ?? new Date()).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+      el("div", missed ? "missed" : "", `${kind} ${m.video ? "video" : "voice"}${m.secs ? " · " + span(m.secs) : ""} · ${date}`, info);
+      row.onclick = () => startCall(m.other, m.name, !!m.video);
+    });
+    el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
+  };
+  stops.push(onSnapshot(query(log, orderBy("at", "desc"), limit(40)), snap => { latest = snap; draw(); }, fail));
+}
+
+let bizIds = new Set(), missed = 0, unread = {}, watchers = {}, stopContacts = null;
+function tone(notes, seconds) {
+  const rate = 8000, n = rate * seconds, v = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  text(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, note = notes.find(([, start]) => t >= start && t < start + 0.2);
+    v.setInt16(44 + i * 2, note ? Math.sin(2 * Math.PI * note[0] * t) * 24000 : 0, true);
+  }
+  return URL.createObjectURL(new Blob([v.buffer], {type: "audio/wav"}));
+}
+const ringURL = tone([[880, 0], [660, 0.25], [880, 0.5]], 2), pingURL = tone([[1040, 0]], 0.25), quietURL = tone([], 1);
+const ringSound = new Audio(), ping = new Audio();
+ringSound.loop = true;
+let unlocked = false;
+document.addEventListener("click", () => {
+  if (unlocked) return;
+  unlocked = true;
+  for (const a of [ringSound, ping]) { a.src = quietURL; a.play().then(() => { if (a.src === quietURL) a.pause(); }).catch(() => unlocked = false); }
+}, true);
+function beep() { ping.src = pingURL; ping.play().catch(() => {}); }
+function stopRing() { ringSound.pause(); }
+function ring() { ringSound.src = ringURL; ringSound.play().catch(() => {}); navigator.vibrate?.([400, 200, 400]); }
+function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) || 0; } catch (e) { return 0; } }
+function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
+function showBadges() {
+  const label = n => n > 9 ? "9+" : String(n);
+  const tab = nav.querySelector('[data-t="Chats"]');
+  const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
+  const total = Object.values(unread).reduce((a, b) => a + b, 0);
+  $("bell").classList.toggle("new", total + missed > 0);
+  const phone = nav.querySelector('[data-t="Calls"]');
+  const count = phone.querySelector(".badge") ?? el("span", "badge", "", phone);
+  count.textContent = label(missed); count.hidden = !missed;
+  mark.textContent = label(total); mark.hidden = !total;
+  list.querySelectorAll(".row[data-uid]").forEach(row => {
+    const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
+    badge.textContent = label(n); badge.hidden = !n;
+  });
+}
+function watchUnread(me) {
+  watchers.calls = onSnapshot(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(20)), snap => {
+    const since = lastRead("calls");
+    missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
+    showBadges();
+  }, () => {});
+  stopContacts = onSnapshot(contactsOf(me), contacts => (bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(({id: uid}) => {
+    if (watchers[uid]) return;
+    const id = idWith(uid);
+    if (!lastRead(id)) markRead(id, Date.now());
+    let first = true;
+    watchers[uid] = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(10)), snap => {
+      if (chatId === id && !$("back").hidden && !document.hidden && snap.docs[0])
+        markRead(id, snap.docs[0].data().at?.toMillis() ?? Date.now());
+      const since = lastRead(id);
+      const isNew = m => m.from === uid && (m.at?.toMillis() ?? 0) > since;
+      unread[uid] = snap.docs.filter(d => isNew(d.data())).length;
+      if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
+      first = false;
+      showBadges();
+    }, () => {});
+  })), fail);
+}
+
+const beat = (online = true) => {
+  if (!auth.currentUser || !prefs.name || prefs.hideSeen) return Promise.resolve();
+  return setDoc(cardRef(auth.currentUser.uid), {online, seen: serverTimestamp()}, {merge: true}).catch(() => {});
+};
+setInterval(() => { if (!document.hidden) beat(); }, 60000);
+document.addEventListener("visibilitychange", () => beat(!document.hidden));
+function seenText(c) {
+  const at = c.seen?.toDate();
+  if (!at) return "";
+  if (c.online && Date.now() - at < 150000) return "online";
+  const day = at.toDateString() === new Date().toDateString() ? "today" : at.toLocaleDateString([], {day: "numeric", month: "short"});
+  return `last seen ${day} ${at.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`;
+}
+
+let newUser = false;
+function setUpProfile() { newUser = false; $("prof").onclick(); }
+
+const myGroups = () => query(collection(db, "groups"), where("members", "array-contains", auth.currentUser.uid));
+const nameOf = async id => (await getDoc(doc(db, "users", id))).data()?.name;
+async function people() {
+  const ids = (await getDocs(contactsOf(auth.currentUser.uid))).docs.map(d => d.id).filter(id => !blocked.has(id));
+  return (await Promise.all(ids.map(async id => ({id, name: await nameOf(id)})))).filter(p => p.name);
+}
+
+function groups() {
+  stops.push(onSnapshot(myGroups(), snap => {
+    list.replaceChildren();
+    el("button", "act", "+ New group").onclick = async () => {
+      try {
+        const all = await people();
+        $("gpeople").replaceChildren();
+        all.forEach(p => { const row = el("label", "pickrow", "", $("gpeople")), box = el("input", "", "", row); box.type = "checkbox"; box.value = p.id; row.append(" " + p.name); });
+        if (!all.length) el("p", "", "Invite a friend first.", $("gpeople"));
+        $("newgroup").hidden = false;
+      } catch (e) { fail(e); }
+    };
+    if (snap.empty) el("p", "note", "No groups yet.");
+    snap.forEach(d => {
+      const g = d.data(), row = el("button", "row", "");
+      el("span", "av", g.name[0].toUpperCase(), row);
+      const info = el("div", "info", "", row);
+      el("b", "", g.name, info); el("div", "", g.members.length + " members", info);
+      row.onclick = () => openGroup(d.id, g);
+    });
+  }, fail));
+}
+$("gclose").onclick = () => $("newgroup").hidden = true;
+$("newgroup").onsubmit = async e => {
+  e.preventDefault();
+  const me = auth.currentUser.uid, name = $("gname").value.trim();
+  const members = [me, ...[...$("gpeople").querySelectorAll("input:checked")].map(b => b.value)];
+  if (!name || members.length < 2) return alert("Name the group and choose at least one friend.");
+  try {
+    await setDoc(doc(collection(db, "groups")), {name, owner: me, members, at: serverTimestamp()});
+    $("newgroup").reset(); $("newgroup").hidden = true;
+  } catch (x) { fail(x); }
+};
+
+async function openGroup(gid, g) {
+  screen(g.name, true);
+  $("callbtn").hidden = $("vidbtn").hidden = true;
+  chatId = "g:" + gid;
+  const me = auth.currentUser.uid, v = view, id = chatId;
+  $("more").onclick = async () => {
+    const ref = doc(db, "groups", gid);
+    $("ptitle").textContent = g.name; $("targets").replaceChildren();
+    const option = (label, run) => el("button", "", label, $("targets")).onclick = () => { $("pick").hidden = true; run(); };
+    option("📍 Share my location", () => shareLocation("g:" + gid));
+    option("Leave group", () => confirm("Leave this group?") && updateDoc(ref, {members: arrayRemove(me)}).then(() => home("Groups")).catch(fail));
+    $("pick").hidden = false;
+    if (g.owner !== me) return;
+    try {
+      (await people()).filter(p => !g.members.includes(p.id)).forEach(p => option("Add " + p.name, () =>
+        updateDoc(ref, {members: arrayUnion(p.id)}).then(() => { g.members.push(p.id); alert(p.name + " added."); openGroup(gid, g); }).catch(fail)));
+    } catch (e) { fail(e); }
+  };
+  const names = Object.fromEntries(await Promise.all(g.members.map(async u => [u, await nameOf(u).catch(() => null)])));
+  if (v !== view) return;
+  stops.push(onSnapshot(query(messages(id), orderBy("at", "desc"), limit(100)), snap => {
+    list.replaceChildren();
+    [...snap.docs].reverse().filter(d => !blocked.has(d.data().from)).forEach(d => {
+      const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
+      if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
+      if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
+      if (m.loc) place(b, m.loc);
+      else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; }
+      else words(b, m.text);
+      el("small", "", time(m), b);
+      b.onclick = () => {
+        $("reacts").replaceChildren();
+        $("mreply").hidden = $("medit").hidden = true; $("mdel").hidden = !mine;
+        $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
+        $("mfwd").onclick = () => forward(m);
+        $("msgmenu").hidden = false;
+      };
+    });
+    list.scrollTop = list.scrollHeight;
+  }, fail));
+}
+
+async function forward(m) {
+  $("msgmenu").hidden = true;
+  try {
+    const [friends, mine] = await Promise.all([people(), getDocs(myGroups())]);
+    const data = {forwarded: true};
+    for (const k of ["text", "photo", "audio", "secs", "loc"]) if (m[k]) data[k] = m[k];
+    $("ptitle").textContent = "Forward to"; $("targets").replaceChildren();
+    const all = [...friends.map(p => [idWith(p.id), p.name]), ...mine.docs.map(d => ["g:" + d.id, "👥 " + d.data().name])];
+    all.forEach(([to, name]) => el("button", "", name, $("targets")).onclick = () => {
+      send(data, to); $("pick").hidden = true; alert("Forwarded.");
+    });
+    $("pick").hidden = false;
+  } catch (e) { fail(e); }
+}
+$("pclose2").onclick = () => $("pick").hidden = true;
+
+const inviteURL = () => location.origin + location.pathname + "?add=" + auth.currentUser.uid;
+function showQR() {
+  const draw = () => { $("qrbox").replaceChildren(); new QRCode($("qrbox"), {text: inviteURL(), width: 220, height: 220}); };
+  $("qr").hidden = false;
+  if (window.QRCode) return draw();
+  const script = document.createElement("script");
+  script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  script.onload = draw;
+  script.onerror = () => $("qrbox").textContent = "Could not load the QR code. Use Share link.";
+  document.head.append(script);
+}
+$("qclose").onclick = () => $("qr").hidden = true;
+$("qshare").onclick = invite;
+
+$("pdel").onclick = async () => {
+  if (!confirm("Remove your profile photo?")) return;
+  const me = auth.currentUser.uid, gone = {photo: deleteField()};
+  try {
+    await setDoc(cardRef(me), gone, {merge: true});
+    await setDoc(doc(db, "users", me), gone, {merge: true});
+    $("myav").hidden = $("pdel").hidden = true; $("ppic").value = "";
+  } catch (e) { fail(e); }
+};
+
+function words(bubble, text = "") {
+  const only = /\p{Extended_Pictographic}/u.test(text) && /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\s]+$/u.test(text) && [...text].length <= 8;
+  el("span", only ? "big" : "", text, bubble);
+}
+const sets = {
+  "😀": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤫 😎 🤩 🥳 😏 😒 😔 😢 😭 😤 😡 🤯 😳 🥺 😱 😴",
+  "👍": "👍 👎 👏 🙌 🙏 🤝 👊 ✊ 🤞 ✌️ 🤟 👌 🤌 👋 💪 🫶 👀 🫡 🤦 🤷 💃 🕺",
+  "❤️": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💯 🔥 ✨ ⭐ 🎉 🎊 🎁 🎂 🌹",
+  "🍔": "🍔 🍟 🍕 🌭 🍗 🍛 🍚 🍲 🥘 🍜 🍞 🍌 🍉 🥭 🍍 ☕ 🥤 🍻",
+  "⚽": "⚽ 🏀 🏆 🎮 🎵 🎬 🚗 ✈️ 🏠 💼 💰 💸 📱 💻 📸 🌍 🇳🇬 🇬🇭 🇰🇪 🇿🇦"
+};
+function emojiPanel(tab) {
+  const panel = $("emojis");
+  panel.replaceChildren();
+  const tabs = el("div", "etabs", "", panel), grid = el("div", "egrid", "", panel);
+  for (const key in sets) {
+    const b = el("button", key === tab ? "on" : "", key, tabs);
+    b.type = "button"; b.onclick = () => emojiPanel(key);
+  }
+  for (const face of sets[tab].split(" ")) el("button", "", face, grid).onclick = () => {
+    const box = $("text"), at = box.selectionStart ?? box.value.length;
+    if (box.value.length + face.length > 2000) return;
+    box.setRangeText(face, at, box.selectionEnd ?? at, "end");
+    setGo("send");
+  };
+}
+$("emo").onclick = () => {
+  $("emojis").hidden = !$("emojis").hidden;
+  if (!$("emojis").hidden) { $("text").blur(); emojiPanel("😀"); }
+};
+$("text").addEventListener("focus", () => $("emojis").hidden = true);
+
+function place(bubble, {lat, lng}) {
+  const link = el("a", "place", "📍 Location · Open map", bubble);
+  link.href = `https://www.google.com/maps?q=${Number(lat)},${Number(lng)}`; link.target = "_blank"; link.rel = "noopener";
+  link.onclick = e => e.stopPropagation();
+}
+function shareLocation(chat) {
+  $("menu").hidden = true;
+  if (!confirm("Send where you are now to this chat?")) return;
+  navigator.geolocation.getCurrentPosition(p => send({loc: {lat: p.coords.latitude, lng: p.coords.longitude}}, chat),
+    () => alert("Allow location access in your browser's site settings, then try again."), {enableHighAccuracy: true, timeout: 15000});
+}
+async function stars(box, seller, mine) {
+  const row = el("div", "stars", "", box);
+  try {
+    const scores = (await getDocs(collection(db, "users", seller, "ratings"))).docs.map(d => d.data().stars);
+    row.textContent = scores.length ? `⭐ ${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)} (${scores.length})` : "No ratings yet";
+    if (mine) return;
+    el("button", "rate", "Rate", row).onclick = () => {
+      row.replaceChildren();
+      for (let n = 1; n <= 5; n++) el("button", "rate", n + "★", row).onclick = () =>
+        setDoc(doc(db, "users", seller, "ratings", auth.currentUser.uid), {stars: n, at: serverTimestamp()})
+          .then(() => row.textContent = "You rated " + n + "★").catch(fail);
+    };
+  } catch (e) { row.remove(); }
+}
+
+async function checkUpdate() {
+  if (document.hidden || call) return;
+  try {
+    const reply = await fetch(location.pathname, {method: "HEAD", cache: "no-store"});
+    const live = Date.parse(reply.headers.get("last-modified"));
+    if (!(live > Date.parse(document.lastModified) + 2000) || sessionStorage.getItem("updated") === String(live)) return;
+    sessionStorage.setItem("updated", live);
+    const next = new URL(location.href);
+    next.searchParams.set("u", live);
+    location.replace(next);
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", checkUpdate);
+setTimeout(checkUpdate, 3000);
+
+const icons = {Fashion: "👗", "Phones & tech": "📱", Home: "🏠", Food: "🍲", Services: "🛠️", Delivery: "🛵", Cleaning: "🧹", Tech: "💻", Tutoring: "📚", Events: "🎉"};
+function ago(m) {
+  const s = Math.max(0, (Date.now() - (m.at?.toMillis() ?? Date.now())) / 1000);
+  return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago";
+}
+function amount(d) {
+  const text = String(d.data().price).replace(/,/g, ""), found = text.match(/([\d.]+)\s*(k|m)?/i);
+  return found ? found[1] * ({k: 1e3, m: 1e6}[found[2]?.toLowerCase()] ?? 1) : 0;
+}
+function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", icon, box); el("p", "", text, box); }
+function detail(d) {
+  const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid, gig = m.kind === "gig";
+  const button = (label, run) => el("button", "", label, box).onclick = run;
+  box.replaceChildren(); box.dataset.id = d.id;
+  const gallery = el("div", "gallery", "", box);
+  if (m.photo?.startsWith("data:image/")) el("img", "", "", gallery).src = m.photo;
+  if (m.count) getDocs(collection(db, "listings", d.id, "photos")).then(snap => {
+    if (box.dataset.id !== d.id || snap.empty) return;
+    gallery.replaceChildren();
+    snap.docs.forEach(p => { if (p.data().data?.startsWith("data:image/")) el("img", "", "", gallery).src = p.data().data; });
+  }).catch(() => {});
+  if (m.count > 1) el("p", "meta", `${m.count} photos · swipe to see more`, box);
+  el("h2", "", m.what, box); el("div", "price", m.price, box);
+  el("p", "meta", `${statusName(m.status, gig)} · ${m.cat ?? "Other"} · ${m.where} · ${ago(m)}`, box);
+  if (m.desc) el("p", "desc", m.desc, box);
+  button(`👤 ${m.name} · View profile`, () => profile(m.seller, m.name));
+  stars(box, m.seller, mine);
+  const share = async () => {
+    const url = location.origin + location.pathname + "?item=" + d.id;
+    try {
+      if (navigator.share) await navigator.share({title: m.what, text: `${m.what} · ${m.price} on Oya`, url});
+      else { await navigator.clipboard.writeText(url); alert("Link copied."); }
+    } catch (e) {}
+  };
+  if (mine) {
+    const row = el("div", "chips", "", box);
+    for (const status of ["available", "reserved", "sold"]) el("button", (m.status ?? "available") === status ? "chip on" : "chip", statusName(status, gig), row).onclick = () =>
+      updateDoc(d.ref, {status}).then(() => detail({id: d.id, ref: d.ref, data: () => ({...m, status})})).catch(fail);
+    button("Edit", () => {
+      home(gig ? "Gigs" : "Market");
+      const form = $("sell");
+      form.dataset.edit = d.id; form.hidden = false;
+      $("what").value = m.what; $("price").value = m.price; $("desc").value = m.desc ?? "";
+      $("cat").value = m.cat ?? "Other"; $("region").value = m.state ?? ""; $("where").value = m.city ?? m.where;
+      form.querySelector("button").textContent = "Save changes";
+    });
+    button("Share", share);
+    button("Remove post", () => confirm("Remove this post?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
+  } else {
+    if (m.status !== "sold") el("button", "primary", gig ? "Message poster" : "Message seller", box).onclick = async () => {
+      await markBusiness(m.seller);
+      openChat(m.seller, m.name);
+      $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
+    };
+    el("p", "safety", "🛡️ Stay safe: meet in a public place, check before you pay, and never share a PIN or code.", box);
+    button("Share", share);
+    button("Report post", () => report(m.seller, d.id));
+  }
+  button("Back", () => box.hidden = true);
+  box.hidden = false;
+}
+async function profile(uid, name) {
+  const me = auth.currentUser.uid, box = $("fmore");
+  $("detail").hidden = $("profile").hidden = $("fphoto").hidden = true;
+  $("fname").textContent = name; $("fabout").textContent = "Loading…";
+  box.replaceChildren(); $("friend").hidden = false;
+  try {
+    const [c, posts] = await Promise.all([card(uid), getDocs(query(collection(db, "listings"), where("seller", "==", uid), limit(20)))]);
+    if ($("fname").textContent !== name) return;
+    box.replaceChildren();
+    if (c.photo?.startsWith("data:image/")) { $("fphoto").src = c.photo; $("fphoto").hidden = false; }
+    $("fabout").textContent = c.about || "Using Oya";
+    stars(box, uid, uid === me);
+    if (uid !== me) el("button", "", "Message", box).onclick = () => openChat(uid, name);
+    el("b", "", `Posts (${posts.size})`, box);
+    const grid = el("div", "grid", "", box);
+    posts.docs.sort((a, b) => (b.data().at?.toMillis() ?? 0) - (a.data().at?.toMillis() ?? 0)).forEach(d => {
+      const m = d.data(), tile = el("button", "mini", "", grid);
+      if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
+      el("div", "", m.what, tile); el("div", "price", m.price, tile);
+      tile.type = "button"; tile.onclick = () => { $("friend").hidden = true; detail(d); };
+    });
+  } catch (e) { $("fabout").textContent = "Could not load this profile. Check your connection."; }
+}
+$("mypage").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
+
+const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>';
+
+function face(id, icon, label) { $(id).innerHTML = `<span>${svg(icon)}</span><small>${label}</small>`; }
+$("mute").onclick = () => {
+  const track = call?.mic?.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  face("mute", "mic", track.enabled ? "Mute" : "Unmute"); $("mute").classList.toggle("off", !track.enabled);
+};
+$("camoff").onclick = () => {
+  const track = call?.mic?.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  face("camoff", "vidbtn", track.enabled ? "Camera off" : "Camera on"); $("camoff").classList.toggle("off", !track.enabled);
+};
+$("flip").onclick = async () => {
+  const c = call, old = c?.mic?.getVideoTracks()[0];
+  if (!old || c.flipping) return;
+  c.flipping = true;
+  const side = c.side === "environment" ? "user" : "environment";
+  old.stop();
+  try {
+    const next = (await navigator.mediaDevices.getUserMedia({video: {facingMode: side}})).getVideoTracks()[0];
+    if (c !== call) next.stop();
+    else {
+      await c.pc.getSenders().find(x => x.track?.kind === "video")?.replaceTrack(next);
+      c.mic.removeTrack(old); c.mic.addTrack(next); c.side = side; $("mine").srcObject = c.mic;
+    }
+  } catch (e) { alert("Could not switch camera. Tap Flip to try again."); }
+  c.flipping = false;
+};
+
+function introSeen() { try { return !!localStorage.getItem("seenIntro2"); } catch (e) { return false; } }
+function openIntro() {
+  const inside = !!auth.currentUser;
+  $("intrologo").innerHTML = LOGO + "Oya";
+  $("introstart").textContent = $("introend").textContent = inside ? "Open Oya" : "Get Started";
+  $("introin").hidden = true; $("introskip").textContent = inside ? "Close" : "Sign in";
+  $("profile").hidden = true; $("intro").hidden = false; $("intro").scrollTop = 0;
+}
+function closeIntro(field) {
+  try { localStorage.setItem("seenIntro2", "1"); } catch (e) {}
+  $("intro").hidden = true;
+  if (field && !auth.currentUser) $(field).focus();
+}
+$("about").onclick = $("about2").onclick = openIntro;
+$("introskip").onclick = () => closeIntro("email");
+$("introstart").onclick = $("introend").onclick = () => closeIntro("name");
+$("introin").onclick = () => closeIntro("email");
+$("intromore").onclick = () => $("introfeatures").scrollIntoView({behavior: "smooth"});
+
+$("mno").onclick = () => $("msgmenu").hidden = true;
+$("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
+
+$("bell").onclick = async () => {
+  screen("Activity", false);
+  const v = view, me = auth.currentUser.uid;
+  try {
+    const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(30)))).docs
+      .map(d => d.data()).filter(m => !m.out && !m.answered);
+    const chats = await Promise.all(Object.entries(unread).filter(([, n]) => n)
+      .map(async ([id, n]) => ({id, n, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"})));
+    if (v !== view) return;
+    chats.forEach(c => el("button", "row", `💬 ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name));
+    calls.forEach(m => el("button", "row", `📞 Missed call from ${m.name} · ${time(m)}`).onclick = () => home("Calls"));
+    if (!chats.length && !calls.length) el("p", "note", "You're all caught up.");
+  } catch (e) { fail(e); }
+};
+
+$("admin").onclick = async () => {
+  screen("Admin", false);
+  const v = view, count = async n => (await getCountFromServer(collection(db, n))).data().count;
+  const newest = (n, max) => getDocs(query(collection(db, n), orderBy("at", "desc"), limit(max)));
+  try {
+    const [users, total, reports, posts] = await Promise.all([count("users"), count("listings"), newest("reports", 20), newest("listings", 30)]);
+    if (v !== view) return;
+    el("p", "note", `${users} accounts · ${total} posts · ${reports.size} recent reports`);
+    const act = (label, box, job) => el("button", "chip", label, box).onclick = () => job().then(() => $("admin").onclick()).catch(fail);
+    reports.forEach(d => {
+      const r = d.data(), box = el("div", "item", "");
+      el("b", "", "Report: " + r.reason, box);
+      el("div", "", "About user " + r.about, box);
+      if (r.item) act("Remove post", box, () => removeListing(doc(db, "listings", r.item)));
+      act("Dismiss", box, () => deleteDoc(d.ref));
+    });
+    posts.forEach(d => {
+      const m = d.data(), box = el("div", "item", ""), on = (m.featuredUntil?.toMillis() ?? 0) > Date.now();
+      el("div", "", `${on ? "⭐ " : ""}${m.what ?? m.text} · ${m.name}`, box);
+      act(on ? "Unfeature" : "Feature 7 days", box, () => updateDoc(d.ref, {featuredUntil: new Date(Date.now() + (on ? 0 : 604800000))}));
+      act("Remove", box, () => removeListing(d.ref));
+    });
+  } catch (e) { fail(e); }
+};
+
+$("text").oninput = () => setGo($("text").value.trim() ? "send" : "mic");
+$("send").onsubmit = e => {
+  e.preventDefault();
+  if (rec) return rec.stop();
+  const text = $("text").value.trim();
+  if (!text) return record().catch(() => alert("Allow microphone access to send voice notes."));
+  send({text});
+  $("text").value = ""; setGo("mic");
+};
+[...nav.children].forEach(b => b.onclick = () => home(b.dataset.t));
+$("back").onclick = () => home("Chats");
+$("out").onclick = async () => { await Promise.race([beat(false), new Promise(r => setTimeout(r, 1500))]); signOut(auth); };
+</script>
+</body>
+</html>
