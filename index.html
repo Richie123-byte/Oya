@@ -261,6 +261,11 @@ textarea{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid #c5d
 .desc{white-space:pre-wrap;overflow-wrap:anywhere}
 .tag.state-reserved{background:#ffd9b0;color:#6b3200}
 .tag.state-sold{background:#d9dde8;color:#333a4d}
+#sell{position:fixed;inset:0;z-index:5;max-height:none;background:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) max(14px,calc(50% - 340px)) 30px}
+#sell #sellclose{background:none;color:#2f6bff}
+[data-theme=dark] #sell{background:#070c1f}
+main.shop{grid-auto-rows:max-content}
+main>.act{padding:12px 16px;font-size:14px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -360,10 +365,10 @@ textarea{font:inherit;padding:12px 14px;border-radius:14px;border:1px solid #c5d
   <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
   <select id="cat" aria-label="Category"></select>
   <textarea id="desc" placeholder="Description: condition, size, details" maxlength="1000"></textarea>
-  <select id="state" aria-label="State" required></select>
+  <select id="region" aria-label="State" required></select>
   <input id="where" placeholder="City or area" required maxlength="60">
   <input id="photo" type="file" accept="image/*" multiple aria-label="Up to 4 photos">
-  <button>Post</button>
+  <button>Post</button><button type="button" id="sellclose">Cancel</button>
 </form>
 <form id="story" hidden>
   <input id="saytext" placeholder="What's up?" maxlength="300">
@@ -584,6 +589,8 @@ function market(gigs) {
   $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
   $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
   $("photo").hidden = gigs;
+  $("desc").placeholder = gigs ? "Description: what needs doing, when, and where" : "Description: condition, size, details";
+  $("sellclose").onclick = () => { $("sell").reset(); delete $("sell").dataset.edit; $("sell").querySelector("button").textContent = "Post"; $("sell").hidden = true; };
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
   let order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
   const cats = gigs ? ["Delivery", "Cleaning", "Tech", "Tutoring", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
@@ -645,7 +652,7 @@ async function shrink(file, max = 700, quality = 0.7) {
 }
 
 const states = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara","Outside Nigeria"];
-$("state").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
+$("region").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
 const statusName = (status, gig) => ({available: gig ? "Open" : "Available", reserved: gig ? "In talks" : "Reserved", sold: gig ? "Filled" : "Sold"})[status ?? "available"];
 async function removeListing(ref) { await wipe(collection(ref, "photos")); await deleteDoc(ref); }
 $("sell").onsubmit = async e => {
@@ -654,7 +661,7 @@ $("sell").onsubmit = async e => {
   const files = kind === "item" ? [...$("photo").files].slice(0, 4) : [];
   button.disabled = true; button.textContent = "Publishing…";
   try {
-    const city = $("where").value.trim(), state = $("state").value;
+    const city = $("where").value.trim(), state = $("region").value;
     const data = {cat: $("cat").value, what: $("what").value.trim(), price: $("price").value.trim(), desc: $("desc").value.trim(), state, city, where: city + ", " + state};
     if (files.length) { data.photo = await shrink(files[0], 360, 0.6); data.count = files.length; }
     let ref;
@@ -985,7 +992,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 25");
+    el("p", "note", "Oya version 26");
   } catch (e) { fail(e); }
 }
 
@@ -1735,7 +1742,7 @@ function detail(d) {
       const form = $("sell");
       form.dataset.edit = d.id; form.hidden = false;
       $("what").value = m.what; $("price").value = m.price; $("desc").value = m.desc ?? "";
-      $("cat").value = m.cat ?? "Other"; $("state").value = m.state ?? ""; $("where").value = m.city ?? m.where;
+      $("cat").value = m.cat ?? "Other"; $("region").value = m.state ?? ""; $("where").value = m.city ?? m.where;
       form.querySelector("button").textContent = "Save changes";
     });
     button("Share", share);
