@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#reqform,#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#dealform,#reqform,#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -352,6 +352,8 @@ main.shop .card .media img{height:100%;max-height:none}
 .actions{grid-template-columns:repeat(5,1fr);gap:4px}
 .offers{display:flex;flex-direction:column;gap:10px;flex:none}
 #detail .grid{padding:0}
+.needcard{margin:0 12px 10px;padding:18px;border:0;border-radius:20px;font:700 15px 'Plus Jakarta Sans',system-ui;text-align:left;color:#fff;background:linear-gradient(120deg,#0a1233,#2f6bff);flex:none}
+.receipt{background:#2f6bff12;border-radius:14px;padding:14px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -401,7 +403,7 @@ main.shop .card .media img{height:100%;max-height:none}
   <label>Cover photo <input id="pcover" type="file" accept="image/*"></label>
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
-  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mydeals">🤝 My deals</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
 </form>
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
@@ -476,6 +478,15 @@ main.shop .card .media img{height:100%;max-height:none}
   <input id="rcity" placeholder="City or area" maxlength="60" required>
   <label>Photo (optional) <input id="rphoto" type="file" accept="image/*"></label>
   <button>Post request</button><button type="button" id="rclose">Cancel</button>
+</form>
+<form id="dealform" class="sheet" hidden>
+  <h2>Create a deal</h2><p id="dwho"></p>
+  <input id="dtitle" placeholder="Product or service" maxlength="100" required>
+  <input id="dprice" placeholder="Agreed price" maxlength="30" required>
+  <select id="dmethod" aria-label="How it reaches you"><option>Delivery</option><option>Collection</option><option>Service at my place</option><option>Online service</option></select>
+  <textarea id="dnote" placeholder="Where, when and any other agreement" maxlength="300" required></textarea>
+  <p class="safety">Oya holds no money. Check before you pay.</p>
+  <button>Send to seller</button><button type="button" id="dclose">Cancel</button>
 </form>
 <form id="auth">
   <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
@@ -610,6 +621,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("dealform").hidden = true;
   $("reqform").hidden = true;
   $("wipe").hidden = true;
   $("acceptbar").hidden = true;
@@ -698,6 +710,7 @@ function home(tab = "Home") {
   if (tab === "Vibes") return statuses();
   if (tab === "Calls") return callLog();
   if (tab === "Requests") return requests();
+  if (tab === "Deals") return deals();
   if (tab === "Groups") return groups();
   if (tab === "Home") return dash();
   let rowStops = [];
@@ -1177,6 +1190,7 @@ async function dash() {
     const hero = el("div", "hero", "");
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
+    el("button", "needcard", "🙋 Need something? Post a request and get offers →").onclick = () => { home("Requests"); openRequest(); };
     const actions = el("div", "actions", "");
     const action = (icon, label, run) => {
       const b = el("button", "", "", actions);
@@ -1234,7 +1248,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 38");
+    el("p", "note", "Oya version 39");
   } catch (e) { fail(e); }
 }
 
@@ -1921,18 +1935,13 @@ function shareLocation(chat) {
   navigator.geolocation.getCurrentPosition(p => send({loc: {lat: p.coords.latitude, lng: p.coords.longitude}}, chat),
     () => alert("Allow location access in your browser's site settings, then try again."), {enableHighAccuracy: true, timeout: 15000});
 }
-async function stars(box, seller, mine) {
+async function stars(box, uid) {
   const row = el("div", "stars", "", box);
   try {
-    const scores = (await getDocs(collection(db, "users", seller, "ratings"))).docs.map(d => d.data().stars);
-    row.textContent = scores.length ? `⭐ ${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)} (${scores.length})` : "No ratings yet";
-    if (mine) return;
-    el("button", "rate", "Rate", row).onclick = () => {
-      row.replaceChildren();
-      for (let n = 1; n <= 5; n++) el("button", "rate", n + "★", row).onclick = () =>
-        setDoc(doc(db, "users", seller, "ratings", auth.currentUser.uid), {stars: n, at: serverTimestamp()})
-          .then(() => row.textContent = "You rated " + n + "★").catch(fail);
-    };
+    const all = (await getDocs(collection(db, "users", uid, "reviews"))).docs.map(d => d.data());
+    if (!all.length) return row.textContent = "No deal reviews yet";
+    row.textContent = `⭐ ${(all.reduce((n, r) => n + r.stars, 0) / all.length).toFixed(1)} · ${all.length} from completed deals `;
+    el("button", "rate", "Read", row).onclick = e => { e.preventDefault(); alert(all.map(r => `${r.stars}★ ${r.name}: ${r.text}`).join("\n\n")); };
   } catch (e) { row.remove(); }
 }
 
@@ -2006,6 +2015,7 @@ function detail(d) {
       openChat(m.seller, m.name, true);
       $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
     };
+    if (!gig) button("Start a deal", () => startDeal({seller: m.seller, sellerName: m.name, listing: d.id, title: m.what, price: m.price}));
     el("p", "safety", "🛡️ Stay safe: meet in a public place, check before you pay, and never share a PIN or code.", box);
     button("Share", share);
     button("Report post", () => report(m.seller, d.id));
@@ -2062,7 +2072,7 @@ async function profile(uid, name) {
     };
     const remove = () => update({mine: false, request: false, accepted: false, requested: false}, {request: false, accepted: false});
     if (c.shop) action("🏪 Store", () => { $("friend").hidden = true; storefront(uid); });
-    if (own) { action("Edit profile", editProfile, true); action("Share profile", share); }
+    if (own) { action("My deals", () => { $("friend").hidden = true; home("Deals"); }); action("Edit profile", editProfile, true); action("Share profile", share); }
     else {
       const k = link.data() ?? {};
       if (connected(k)) action("✓ Connected", () => confirm("Remove this connection?") && remove());
@@ -2218,11 +2228,15 @@ async function markStatus(user) {
   if (!mine.empty) await setDoc(me, {seller: true}, {merge: true});
 }
 
-function openRequest() {
+function openRequest(d) {
+  const old = d?.data?.();
+  $("reqform").reset(); $("reqform").dataset.edit = old ? d.id : "";
   if (!$("rregion").options.length) {
     $("rregion").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
     $("rcat").append(...["Phones & tech", "Fashion", "Home", "Services", "Delivery", "Jobs", "Accommodation", "Other"].map(x => new Option(x)));
   }
+  if (old) for (const [id, key] of [["rwhat", "what"], ["rcat", "cat"], ["rbudget", "price"], ["rdesc", "desc"], ["rregion", "state"], ["rcity", "city"]]) $(id).value = old[key] ?? "";
+  $("reqform").querySelector("button").textContent = old ? "Save changes" : "Post request";
   $("reqform").hidden = false;
 }
 $("rclose").onclick = () => $("reqform").hidden = true;
@@ -2234,9 +2248,11 @@ $("reqform").onsubmit = async e => {
     if (await emailOk()) {
       await setDoc(doc(db, "users", me), {seller: true}, {merge: true});
       const city = $("rcity").value.trim(), state = $("rregion").value;
-      await addDoc(collection(db, "listings"), {kind: "request", status: "available", what: $("rwhat").value.trim(), cat: $("rcat").value,
-        price: $("rbudget").value.trim(), desc: $("rdesc").value.trim(), state, city, where: city + ", " + state,
-        photo: file ? await shrink(file, 480, 0.65) : "", count: 0, seller: me, name: auth.currentUser.displayName || "Someone", at: serverTimestamp()});
+      const data = {what: $("rwhat").value.trim(), cat: $("rcat").value, price: $("rbudget").value.trim(), desc: $("rdesc").value.trim(), state, city, where: city + ", " + state};
+      if (file) data.photo = await shrink(file, 480, 0.65);
+      const edit = $("reqform").dataset.edit;
+      if (edit) await updateDoc(doc(db, "listings", edit), data);
+      else await addDoc(collection(db, "listings"), {photo: "", ...data, kind: "request", status: "available", count: 0, seller: me, name: auth.currentUser.displayName || "Someone", at: serverTimestamp()});
       $("reqform").reset(); $("reqform").hidden = true;
     }
   } catch (x) { fail(x); }
@@ -2245,14 +2261,22 @@ $("reqform").onsubmit = async e => {
 function requests() {
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search requests or city";
   list.className = "store";
-  let only = "Open", latest;
+  let only = "Open", latest, cat = "", region = "";
   const draw = () => {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
     for (const c of ["Open", "Mine"]) el("button", c === only ? "on" : "", c, tabs).onclick = () => { only = c; draw(); };
     el("button", "", "Shop", tabs).onclick = () => home("Market");
-    el("button", "act", "+ Request").onclick = openRequest;
-    const posts = latest.docs.filter(d => { const m = d.data(); return m.kind === "request" && !blocked.has(m.seller) && (only === "Mine" ? m.seller === auth.currentUser.uid : m.status !== "sold"); });
+    el("button", "act", "+ Request").onclick = () => openRequest();
+    const tools = el("div", "tools", "");
+    const pick = (all, options, value, set) => {
+      const menu = el("select", "", "", tools);
+      menu.append(new Option(all, ""), ...options.map(x => new Option(x)));
+      menu.value = value; menu.onchange = () => { set(menu.value); draw(); };
+    };
+    pick("All categories", ["Phones & tech", "Fashion", "Home", "Services", "Delivery", "Jobs", "Accommodation", "Other"], cat, v => cat = v);
+    pick("All states", states, region, v => region = v);
+    const posts = latest.docs.filter(d => { const m = d.data(); return m.kind === "request" && !blocked.has(m.seller) && (!cat || m.cat === cat) && (!region || m.state === region) && (only === "Mine" ? m.seller === auth.currentUser.uid : m.status !== "sold"); });
     if (!posts.length) empty("🙋", only === "Mine" ? "You haven't posted a request." : "No open requests yet. Ask for what you need.");
     posts.forEach(d => {
       const m = d.data(), box = el("div", "item card gig", ""), info = el("div", "cardinfo", "", box);
@@ -2278,6 +2302,7 @@ async function requestDetail(d) {
   const area = el("div", "offers", "", box);
   if (mine) {
     button(m.status === "sold" ? "Reopen request" : "Mark fulfilled", () => updateDoc(d.ref, {status: m.status === "sold" ? "available" : "sold"}).then(() => box.hidden = true).catch(fail));
+    button("Edit request", () => { box.hidden = true; openRequest(d); });
     button("Remove request", () => confirm("Remove this request?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
   } else button("Report request", () => report(m.seller, d.id));
   button("Back", () => box.hidden = true);
@@ -2291,7 +2316,9 @@ async function requestDetail(d) {
         el("div", "price", x.price, card); el("b", "", x.name, card);
         el("div", "meta", x.when, card); el("div", "desc", x.note, card);
         stars(card, o.id, false);
-        button("Accept and chat", () => chat(o.id, x.name, `I accept your offer of ${x.price} for “${m.what}”.`).catch(fail), card, true);
+        button("Accept · create deal", () => startDeal({seller: o.id, sellerName: x.name, listing: d.id, title: m.what, price: x.price}), card, true);
+        button("Message", () => chat(o.id, x.name, "").catch(fail), card);
+        button("Decline", () => confirm("Decline this offer?") && deleteDoc(o.ref).then(() => detail(d)).catch(fail), card);
         button("View profile", () => profile(o.id, x.name), card);
       });
     } else if (m.status !== "sold") {
@@ -2354,6 +2381,88 @@ async function storefront(uid) {
   } catch (e) { el("p", "note", "Could not load this store.", box); el("button", "", "Back", box).onclick = () => box.hidden = true; }
 }
 
+const statusText = {proposed: "Waiting for seller", accepted: "Accepted", sent: "Sent or ready", completed: "Completed", cancelled: "Cancelled", disputed: "Complaint open"};
+let draft = null;
+function startDeal(info) {
+  draft = info;
+  $("detail").hidden = true; $("dealform").reset();
+  $("dwho").textContent = "With " + info.sellerName + ". They must accept before it counts.";
+  $("dtitle").value = info.title; $("dprice").value = info.price; $("dealform").hidden = false;
+}
+$("dclose").onclick = () => $("dealform").hidden = true;
+$("dealform").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter, me = auth.currentUser.uid;
+  button.disabled = true;
+  try {
+    if (await emailOk()) {
+      await addDoc(collection(db, "deals"), {buyer: me, seller: draft.seller, buyerName: auth.currentUser.displayName || "Buyer", sellerName: draft.sellerName, listing: draft.listing,
+        title: $("dtitle").value.trim(), price: $("dprice").value.trim(), method: $("dmethod").value, details: $("dnote").value.trim(), status: "proposed", at: serverTimestamp()});
+      $("dealform").hidden = true; home("Deals");
+    }
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+async function myDeals() {
+  const me = auth.currentUser.uid;
+  const found = await Promise.all(["buyer", "seller"].map(k => getDocs(query(collection(db, "deals"), where(k, "==", me), limit(50)))));
+  return found.flatMap(x => x.docs).sort((a, b) => (b.data().at?.toMillis() ?? 0) - (a.data().at?.toMillis() ?? 0));
+}
+function needsMe(d) {
+  const x = d.data(), me = auth.currentUser.uid;
+  return (x.seller === me && (x.status === "proposed" || x.status === "accepted")) || (x.buyer === me && x.status === "sent");
+}
+async function deals() {
+  const v = view;
+  list.className = "store";
+  try {
+    const all = await myDeals();
+    if (v !== view) return;
+    list.replaceChildren();
+    el("p", "note", "Your deal history");
+    if (!all.length) empty("🤝", "No deals yet. Accept an offer or tap Start a deal on a product.");
+    all.forEach(d => {
+      const x = d.data(), box = el("button", "item card gig", ""), info = el("div", "cardinfo", "", box);
+      el("div", "title", x.title, info); el("div", "price", x.price, info);
+      el("div", "meta", x.buyer === auth.currentUser.uid ? "Buying from " + x.sellerName : "Selling to " + x.buyerName, info);
+      el("span", "pill", statusText[x.status], info);
+      box.onclick = () => dealView(d);
+    });
+  } catch (e) { list.replaceChildren(); el("p", "note", "Could not load deals. Publish the latest Firebase rules."); }
+}
+function dealView(d) {
+  const x = d.data(), me = auth.currentUser.uid, buying = x.buyer === me, box = $("detail");
+  const other = buying ? x.seller : x.buyer;
+  const button = (label, run, main) => el("button", main ? "primary" : "", label, box).onclick = run;
+  const set = status => updateDoc(d.ref, {status, updated: serverTimestamp()}).then(() => { box.hidden = true; home("Deals"); }).catch(fail);
+  const receipt = `Oya deal #${d.id.slice(0, 8).toUpperCase()}\nDate: ${x.at?.toDate().toLocaleDateString() ?? ""}\nBuyer: ${x.buyerName}\nSeller: ${x.sellerName}\nItem: ${x.title}\nPrice: ${x.price}\n${x.method}: ${x.details}\nStatus: ${statusText[x.status]}\nThis records an agreement. It is not proof of payment.`;
+  box.replaceChildren(); box.dataset.id = "deal-" + d.id; box.hidden = false;
+  el("h2", "", statusText[x.status], box); el("p", "desc receipt", receipt, box);
+  if (!buying && x.status === "proposed") button("Accept deal", () => set("accepted"), true);
+  if (!buying && x.status === "accepted") button("Mark as sent or ready", () => set("sent"), true);
+  if (buying && x.status === "sent") button("I received it: complete deal", () => confirm("Only confirm if you received it.") && set("completed"), true);
+  if (x.status === "proposed" || x.status === "accepted") button("Cancel deal", () => confirm("Cancel this deal?") && set("cancelled"));
+  if (x.status === "accepted" || x.status === "sent") button("Report a problem", async () => {
+    const reason = prompt("What went wrong?")?.trim();
+    if (!reason) return;
+    try {
+      await addDoc(collection(db, "reports"), {from: me, about: other, item: "", reason: `Deal ${d.id}: ${reason}`.slice(0, 500), at: serverTimestamp()});
+      set("disputed");
+    } catch (e) { fail(e); }
+  });
+  if (x.status === "completed") {
+    const note = el("input", "", "", box); note.placeholder = "Your honest review"; note.maxLength = 300;
+    const row = el("div", "chips", "", box);
+    for (let n = 1; n <= 5; n++) el("button", "chip", n + "★", row).onclick = () =>
+      setDoc(doc(db, "users", other, "reviews", d.id + "_" + me), {from: me, deal: d.id, stars: n, text: note.value.trim(), name: auth.currentUser.displayName || "User", at: serverTimestamp()})
+        .then(() => row.textContent = "Review posted. Thank you.").catch(() => alert("You have already reviewed this deal, or the latest rules are not published."));
+  }
+  button("Message", () => markBusiness(other).then(() => openChat(other, buying ? x.sellerName : x.buyerName, true)).catch(fail));
+  button("Share receipt", () => (navigator.share ? navigator.share({text: receipt}) : navigator.clipboard.writeText(receipt).then(() => alert("Receipt copied."))).catch(() => {}));
+  button("Back", () => box.hidden = true);
+}
+$("mydeals").onclick = () => { $("profile").hidden = true; home("Deals"); };
+
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
@@ -2374,7 +2483,13 @@ $("bell").onclick = async () => {
       if (v !== view) return;
       if (who) el("button", "row", `🤝 ${who} wants to connect`).onclick = () => profile(d.id, who);
     }
-    if (!chats.length && !calls.length && !waiting.length) el("p", "note", "You're all caught up.");
+    const todo = (await myDeals()).filter(needsMe);
+    const asks2 = (await getDocs(query(collection(db, "listings"), where("seller", "==", me), limit(30)))).docs.filter(d => d.data().kind === "request" && d.data().status !== "sold");
+    const offered = await Promise.all(asks2.map(async d => ({d, n: (await getDocs(collection(d.ref, "offers"))).size})));
+    if (v !== view) return;
+    todo.forEach(d => el("button", "row", `🤝 Deal needs you: ${d.data().title}`).onclick = () => dealView(d));
+    offered.filter(x => x.n).forEach(x => el("button", "row", `🙋 ${x.n} offer(s) on “${x.d.data().what}”`).onclick = () => detail(x.d));
+    if (!chats.length && !calls.length && !waiting.length && !todo.length && !offered.some(x => x.n)) el("p", "note", "You're all caught up.");
   } catch (e) { fail(e); }
 };
 
