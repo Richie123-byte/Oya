@@ -348,6 +348,7 @@ main.shop .card .media img{height:100%;max-height:none}
 #vbody img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
 #vimg:not([hidden])+#vtext{position:absolute;left:16px;right:16px;bottom:110px;text-shadow:0 1px 6px #000}
 #viewer #vremove{margin-top:auto}
+#vbody video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -400,7 +401,7 @@ main.shop .card .media img{height:100%;max-height:none}
 <div id="viewer" hidden>
   <div id="bars"></div>
   <div id="vhead"><b id="vname"></b><button id="vclose">✕</button></div>
-  <div id="vbody"><img id="vimg" alt="Vibes photo"><p id="vtext"></p></div>
+  <div id="vbody"><img id="vimg" alt="Vibes photo"><video id="vvid" playsinline controls hidden></video><p id="vtext"></p></div>
   <button id="vseen"></button>
   <button id="vremove">Remove this vibe</button>
 </div>
@@ -410,6 +411,7 @@ main.shop .card .media img{height:100%;max-height:none}
   <label><input type="checkbox" id="pphoto">Only contacts see my photo and About</label>
   <label><input type="checkbox" id="pviews">Share and see Vibes views</label>
   <label><input type="checkbox" id="preads">Send read receipts</label>
+  <label><input type="checkbox" id="pmsg">Only connections and people I added can send personal messages</label>
   <label><input type="checkbox" id="pseen">Show when I am online and last seen</label>
   <b>Blocked people</b><div id="blist"></div>
   <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
@@ -483,7 +485,7 @@ main.shop .card .media img{height:100%;max-height:none}
 </form>
 <form id="story" hidden>
   <input id="saytext" placeholder="What's up?" maxlength="300">
-  <input id="saypic" type="file" accept="image/*">
+  <input id="saypic" type="file" accept="image/*,video/*">
   <button>Post vibes</button>
 </form>
 <main id="list" hidden></main>
@@ -848,6 +850,7 @@ async function statuses() {
   list.replaceChildren();
   const fresh = all.filter(x => x.name && Date.now() - (x.d.data().at?.toMillis() ?? Date.now()) < 86400000)
     .sort((a, b) => (a.d.data().at?.toMillis() ?? 0) - (b.d.data().at?.toMillis() ?? 0));
+  all.filter(x => x.id === me && x.d.data().at && Date.now() - x.d.data().at.toMillis() > 86400000).forEach(x => removeStatus(x.d.ref).catch(() => {}));
   const groups = new Map([[me, []]]);
   fresh.forEach(x => groups.set(x.id, [...(groups.get(x.id) ?? []), x]));
   groups.forEach((items, id) => {
@@ -870,7 +873,22 @@ function seen(id, mark) {
     return !!localStorage.getItem("seen-" + id);
   } catch (e) { return false; }
 }
-function closeViewer() { clearTimeout(vtimer); $("viewer").hidden = true; }
+function closeViewer() { clearTimeout(vtimer); const v = $("vvid"); v.pause(); v.hidden = true; v.onended = null; $("viewer").hidden = true; }
+async function playVideo(d, m, bar, next) {
+  const v = $("vvid"), token = d.id;
+  v.dataset.id = token; v.removeAttribute("src"); v.hidden = false;
+  try {
+    const snap = await getDocs(collection(d.ref, "parts"));
+    if (v.dataset.id !== token || $("viewer").hidden) return;
+    const parts = snap.docs.sort((a, b) => a.id - b.id).map(p => p.data().data.toUint8Array());
+    URL.revokeObjectURL(v.dataset.url);
+    v.src = v.dataset.url = URL.createObjectURL(new Blob(parts, {type: m.video.type}));
+    v.onended = next;
+    v.onloadedmetadata = () => { if (bar && isFinite(v.duration)) { bar.style.animationDuration = v.duration + "s"; bar.className = "now"; } };
+    v.muted = false;
+    await v.play().catch(() => { v.muted = true; return v.play(); });
+  } catch (e) { if (v.dataset.id === token) $("vtext").textContent = "This video can't play on this phone."; }
+}
 function play(items, i) {
   clearTimeout(vtimer);
   if (i >= items.length) return closeViewer();
@@ -899,7 +917,13 @@ function play(items, i) {
     }).catch(fail);
   }
   $("viewer").hidden = false;
-  vtimer = setTimeout(() => play(items, i + 1), 5000);
+  const film = $("vvid");
+  film.pause(); film.hidden = true; film.onended = null; film.dataset.id = "";
+  if (m.video) {
+    const bar = $("bars").children[i];
+    bar.className = "";
+    playVideo(d, m, bar, () => play(items, i + 1));
+  } else vtimer = setTimeout(() => play(items, i + 1), 5000);
 }
 $("vclose").onclick = closeViewer;
 
@@ -910,8 +934,18 @@ $("story").onsubmit = async e => {
   button.disabled = true;
   try {
     const me = auth.currentUser.uid;
-    const post = {text, photo: file ? await shrink(file, 1280, 0.7) : "", at: serverTimestamp()};
-    await addDoc(statusOf(me), post);
+    const video = file?.type.startsWith("video/");
+    if (video && file.size > 4e6) { button.disabled = false; return alert("That video is too big. Trim it to a few seconds (under 4 MB) and try again."); }
+    const post = {text, photo: file && !video ? await shrink(file, 1280, 0.7) : "", at: serverTimestamp()};
+    if (!video) await addDoc(statusOf(me), post);
+    else {
+      button.textContent = "Uploading video…";
+      const ref = doc(statusOf(me)), bytes = new Uint8Array(await file.arrayBuffer()), size = 900000;
+      const parts = Math.ceil(bytes.length / size);
+      for (let n = 0; n < parts; n++) await setDoc(doc(ref, "parts", String(n)), {data: Bytes.fromUint8Array(bytes.slice(n * size, (n + 1) * size))});
+      await setDoc(ref, {...post, video: {type: file.type, parts}});
+      button.textContent = "Post vibes";
+    }
     $("story").reset(); home("Vibes");
   } catch (x) { fail(x); }
   button.disabled = false;
@@ -1169,7 +1203,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 35");
+    el("p", "note", "Oya version 36");
   } catch (e) { fail(e); }
 }
 
@@ -1194,7 +1228,11 @@ function send(data, id = chatId) {
       const peer = id.split("_").find(u => u !== auth.currentUser.uid);
       if (!id.endsWith("_biz")) accept(peer);
     }
-    await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
+    try { await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()}); }
+    catch (e) {
+      if (e.code !== "permission-denied" || id.startsWith("g:")) throw e;
+      alert("Message not sent. They may only accept messages from connections: send a request from their profile.");
+    }
   })().catch(fail);
 }
 let myKey = null, keyReady = Promise.resolve(), stored;
@@ -1513,11 +1551,11 @@ async function saveCard(data) {
   await setDoc(doc(db, "users", auth.currentUser.uid), {photo: deleteField(), about: deleteField()}, {merge: true});
 }
 async function wipe(q) { for (const d of (await getDocs(q)).docs) await deleteDoc(d.ref); }
-async function removeStatus(ref) { await wipe(collection(ref, "views")); await deleteDoc(ref); }
+async function removeStatus(ref) { await wipe(collection(ref, "views")); await wipe(collection(ref, "parts")); await deleteDoc(ref); }
 
 $("popen").onclick = () => {
   $("profile").hidden = true; $("privacy").hidden = false;
-  $("pstatus").checked = !prefs.statusOff; $("pphoto").checked = !!prefs.cardPrivate; $("pviews").checked = !prefs.noViews; $("preads").checked = !prefs.noReads; $("pseen").checked = !prefs.hideSeen;
+  $("pstatus").checked = !prefs.statusOff; $("pphoto").checked = !!prefs.cardPrivate; $("pviews").checked = !prefs.noViews; $("preads").checked = !prefs.noReads; $("pmsg").checked = !!prefs.msgOnly; $("pseen").checked = !prefs.hideSeen;
   $("blist").replaceChildren();
   if (!blocked.size) el("p", "", "Nobody", $("blist"));
   blocked.forEach(async id => {
@@ -1533,7 +1571,7 @@ $("privacy").onsubmit = async e => {
   e.preventDefault();
   try {
     await setDoc(doc(db, "users", auth.currentUser.uid),
-      {statusOff: !$("pstatus").checked, cardPrivate: $("pphoto").checked, noViews: !$("pviews").checked, noReads: !$("preads").checked, hideSeen: !$("pseen").checked}, {merge: true});
+      {statusOff: !$("pstatus").checked, cardPrivate: $("pphoto").checked, noViews: !$("pviews").checked, noReads: !$("preads").checked, msgOnly: $("pmsg").checked, hideSeen: !$("pseen").checked}, {merge: true});
     if (!$("pseen").checked) await setDoc(cardRef(auth.currentUser.uid), {seen: deleteField(), online: deleteField()}, {merge: true});
     $("privacy").hidden = true;
   } catch (x) { fail(x); }
@@ -1998,7 +2036,7 @@ async function profile(uid, name) {
       else if (k.request) { action("Accept request", () => update({mine: true}, {accepted: true}), true); action("Decline", remove); }
       else if (k.mine && k.requested) action("Requested", () => confirm("Cancel your request?") && remove());
       else action("Add Connection", () => update({mine: true, requested: true, personal: true}, {request: true}), true);
-      action("Message", () => openChat(uid, name));
+      action("Message", () => !connected(k) && posts.size ? markBusiness(uid).then(() => openChat(uid, name, true)) : openChat(uid, name));
       action("Share", share);
     }
     const stats = el("div", "stats", "", box);
@@ -2034,7 +2072,7 @@ async function profile(uid, name) {
         const m = d.data(), tile = el("button", "mini", "", grid);
         tile.type = "button";
         if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
-        el("div", "", m.what ?? m.text, tile);
+        el("div", "", m.what ?? (m.video ? "🎬 Video " + m.text : m.text), tile);
         if (m.price) { el("div", "price", m.price, tile); tile.onclick = () => { $("friend").hidden = true; detail(d); }; }
       });
     };
