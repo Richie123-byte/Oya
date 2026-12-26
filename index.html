@@ -117,7 +117,7 @@ main>.act{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 nav button{position:relative}
 nav .badge{position:absolute;top:4px;right:6px}
 .tag{display:inline-block;background:#ffe9a8;color:#5c4300;font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:8px}
-#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
+#reqform,#lock,#newgroup,#qr,#detail,#friend,#welcome,#profile,#privacy{top:0;max-height:none;border:0;z-index:5;padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,calc(50% - 340px)) 30px}
 #myav{width:110px;height:110px;border-radius:50%;object-fit:cover;align-self:center;flex:none}
 .chips{display:flex;gap:8px;padding:6px 12px;flex:none}
 .chip,.heart{font:600 13px system-ui;border:1px solid #c5d4f5;border-radius:20px;background:none;color:#2f6bff;padding:7px 16px}
@@ -349,6 +349,9 @@ main.shop .card .media img{height:100%;max-height:none}
 #vimg:not([hidden])+#vtext{position:absolute;left:16px;right:16px;bottom:110px;text-shadow:0 1px 6px #000}
 #viewer #vremove{margin-top:auto}
 #vbody video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.actions{grid-template-columns:repeat(5,1fr);gap:4px}
+.offers{display:flex;flex-direction:column;gap:10px;flex:none}
+#detail .grid{padding:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -392,6 +395,9 @@ main.shop .card .media img{height:100%;max-height:none}
   <input id="ploc" placeholder="Location (optional)" maxlength="60">
   <input id="pskills" placeholder="Skills, separated by commas" maxlength="150">
   <input id="plikes" placeholder="Interests, separated by commas" maxlength="150">
+  <input id="pshop" placeholder="Store name (opens your storefront)" maxlength="40">
+  <textarea id="pshopabout" placeholder="What your store sells" maxlength="300"></textarea>
+  <input id="pshophours" placeholder="Opening hours and delivery" maxlength="100">
   <label>Cover photo <input id="pcover" type="file" accept="image/*"></label>
   <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
   <button type="button" id="pdel">Remove photo</button>
@@ -460,6 +466,17 @@ main.shop .card .media img{height:100%;max-height:none}
 <div id="wipe" class="sheet" hidden>
   <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wno">Cancel</button>
 </div>
+<form id="reqform" class="sheet" hidden>
+  <h2>What do you need?</h2>
+  <input id="rwhat" placeholder="e.g. Plumber needed, or a used iPhone" maxlength="80" required>
+  <select id="rcat" aria-label="Category"></select>
+  <input id="rbudget" placeholder="Budget, e.g. ₦20,000" maxlength="30" required>
+  <textarea id="rdesc" placeholder="Details: what, when, condition" maxlength="1000"></textarea>
+  <select id="rregion" aria-label="State" required></select>
+  <input id="rcity" placeholder="City or area" maxlength="60" required>
+  <label>Photo (optional) <input id="rphoto" type="file" accept="image/*"></label>
+  <button>Post request</button><button type="button" id="rclose">Cancel</button>
+</form>
 <form id="auth">
   <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
@@ -559,7 +576,7 @@ $("forgot").onclick = async () => {
 };
 
 const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const linked = /[?&](add|item|u|p)=/.test(location.search);
+const linked = /[?&](add|item|u|p|shop)=/.test(location.search);
 let firstLoad = true;
 let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
@@ -593,6 +610,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("reqform").hidden = true;
   $("wipe").hidden = true;
   $("acceptbar").hidden = true;
   $("detail").hidden = true;
@@ -639,6 +657,11 @@ onAuthStateChanged(auth, user => {
   if (user) {
     setDoc(doc(db, "users", user.uid), {name: user.displayName || user.email.split("@")[0]}, {merge: true}).catch(fail);
     home();
+    const store = new URLSearchParams(location.search).get("shop");
+    if (store) {
+      history.replaceState(null, "", location.pathname);
+      getDoc(doc(db, "usernames", store)).then(d => d.data()?.uid ?? store).catch(() => store).then(storefront);
+    }
     const wanted = new URLSearchParams(location.search).get("p");
     if (wanted) {
       history.replaceState(null, "", location.pathname);
@@ -674,6 +697,7 @@ function home(tab = "Home") {
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Vibes") return statuses();
   if (tab === "Calls") return callLog();
+  if (tab === "Requests") return requests();
   if (tab === "Groups") return groups();
   if (tab === "Home") return dash();
   let rowStops = [];
@@ -744,6 +768,7 @@ function market(gigs) {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
     for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
+    if (!gigs) el("button", "", "Requests", tabs).onclick = () => home("Requests");
     const tiles = el("div", "tiles", "");
     for (const c of ["All", ...cats]) {
       const tile = el("button", c === cat ? "on" : "", "", tiles);
@@ -813,7 +838,7 @@ async function shrink(file, max = 700, quality = 0.7) {
 const states = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara","Outside Nigeria"];
 $("region").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
 const statusName = (status, gig) => ({available: gig ? "Open" : "Available", reserved: gig ? "In talks" : "Reserved", sold: gig ? "Filled" : "Sold"})[status ?? "available"];
-async function removeListing(ref) { await wipe(collection(ref, "photos")); await deleteDoc(ref); }
+async function removeListing(ref) { await wipe(collection(ref, "photos")); await wipe(collection(ref, "offers")); await deleteDoc(ref); }
 $("sell").onsubmit = async e => {
   e.preventDefault();
   const form = $("sell"), button = e.submitter, kind = form.dataset.kind, id = form.dataset.edit;
@@ -961,7 +986,7 @@ function composer() {
 }
 
 $("find").oninput = search;
-const fields = {pabout: "about", pjob: "occupation", ploc: "location", pskills: "skills", plikes: "interests", puser: "username"};
+const fields = {pabout: "about", pjob: "occupation", ploc: "location", pskills: "skills", plikes: "interests", puser: "username", pshop: "shop", pshopabout: "shopAbout", pshophours: "shopHours"};
 async function editProfile() {
   const c = await card(auth.currentUser.uid);
   $("profile").reset();
@@ -1162,6 +1187,7 @@ async function dash() {
     action("M12 5v14M5 12h14", "Add vibe", composer);
     action("M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0", "Sell", () => { home("Market"); $("sell").hidden = false; });
     action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post gig", () => { home("Gigs"); $("sell").hidden = false; });
+    action("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5", "Request", () => { home("Requests"); openRequest(); });
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
       const b = el("button", "story", "", stories);
@@ -1208,7 +1234,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 37");
+    el("p", "note", "Oya version 38");
   } catch (e) { fail(e); }
 }
 
@@ -1936,6 +1962,7 @@ function amount(d) {
 }
 function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", icon, box); el("p", "", text, box); }
 function detail(d) {
+  if (d.data().kind === "request") return requestDetail(d);
   const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid, gig = m.kind === "gig";
   const button = (label, run) => el("button", "", label, box).onclick = run;
   box.replaceChildren(); box.dataset.id = d.id;
@@ -2034,6 +2061,7 @@ async function profile(uid, name) {
       } catch (e) { fail(e); }
     };
     const remove = () => update({mine: false, request: false, accepted: false, requested: false}, {request: false, accepted: false});
+    if (c.shop) action("🏪 Store", () => { $("friend").hidden = true; storefront(uid); });
     if (own) { action("Edit profile", editProfile, true); action("Share profile", share); }
     else {
       const k = link.data() ?? {};
@@ -2188,6 +2216,142 @@ async function markStatus(user) {
   if (user.emailVerified) await setDoc(me, {verified: true}, {merge: true}).catch(() => {});
   const mine = await getDocs(query(collection(db, "listings"), where("seller", "==", user.uid), limit(1)));
   if (!mine.empty) await setDoc(me, {seller: true}, {merge: true});
+}
+
+function openRequest() {
+  if (!$("rregion").options.length) {
+    $("rregion").append(new Option("Choose state", ""), ...states.map(x => new Option(x)));
+    $("rcat").append(...["Phones & tech", "Fashion", "Home", "Services", "Delivery", "Jobs", "Accommodation", "Other"].map(x => new Option(x)));
+  }
+  $("reqform").hidden = false;
+}
+$("rclose").onclick = () => $("reqform").hidden = true;
+$("reqform").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter, me = auth.currentUser.uid, file = $("rphoto").files[0];
+  button.disabled = true;
+  try {
+    if (await emailOk()) {
+      await setDoc(doc(db, "users", me), {seller: true}, {merge: true});
+      const city = $("rcity").value.trim(), state = $("rregion").value;
+      await addDoc(collection(db, "listings"), {kind: "request", status: "available", what: $("rwhat").value.trim(), cat: $("rcat").value,
+        price: $("rbudget").value.trim(), desc: $("rdesc").value.trim(), state, city, where: city + ", " + state,
+        photo: file ? await shrink(file, 480, 0.65) : "", count: 0, seller: me, name: auth.currentUser.displayName || "Someone", at: serverTimestamp()});
+      $("reqform").reset(); $("reqform").hidden = true;
+    }
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+function requests() {
+  $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search requests or city";
+  list.className = "store";
+  let only = "Open", latest;
+  const draw = () => {
+    list.replaceChildren();
+    const tabs = el("div", "tabs", "");
+    for (const c of ["Open", "Mine"]) el("button", c === only ? "on" : "", c, tabs).onclick = () => { only = c; draw(); };
+    el("button", "", "Shop", tabs).onclick = () => home("Market");
+    el("button", "act", "+ Request").onclick = openRequest;
+    const posts = latest.docs.filter(d => { const m = d.data(); return m.kind === "request" && !blocked.has(m.seller) && (only === "Mine" ? m.seller === auth.currentUser.uid : m.status !== "sold"); });
+    if (!posts.length) empty("🙋", only === "Mine" ? "You haven't posted a request." : "No open requests yet. Ask for what you need.");
+    posts.forEach(d => {
+      const m = d.data(), box = el("div", "item card gig", ""), info = el("div", "cardinfo", "", box);
+      if (m.status === "sold") el("span", "tag state-sold", "Fulfilled", info);
+      el("div", "title", m.what, info); el("div", "price", "Budget: " + m.price, info);
+      el("div", "meta", `📍 ${m.where} · ${m.name} · ${ago(m)}`, info); el("span", "pill", m.cat, info);
+      box.onclick = () => detail(d);
+    });
+    search();
+  };
+  stops.push(onSnapshot(query(collection(db, "listings"), orderBy("at", "desc"), limit(60)), snap => { latest = snap; draw(); }, fail));
+}
+async function requestDetail(d) {
+  const m = d.data(), me = auth.currentUser.uid, mine = m.seller === me, box = $("detail");
+  const button = (label, run, into = box, main) => { const b = el("button", main ? "primary" : "", label, into); b.onclick = run; return b; };
+  const chat = async (uid, name, text) => { await markBusiness(uid); openChat(uid, name, true); $("text").value = text; setGo("send"); };
+  box.replaceChildren(); box.dataset.id = d.id; box.hidden = false;
+  if (m.photo?.startsWith("data:image/")) el("img", "", "", box).src = m.photo;
+  el("h2", "", m.what, box); el("div", "price", "Budget: " + m.price, box);
+  el("p", "meta", `${m.status === "sold" ? "Fulfilled" : "Open"} · ${m.cat} · ${m.where} · ${ago(m)}`, box);
+  if (m.desc) el("p", "desc", m.desc, box);
+  button(`👤 ${m.name} · View profile`, () => profile(m.seller, m.name));
+  const area = el("div", "offers", "", box);
+  if (mine) {
+    button(m.status === "sold" ? "Reopen request" : "Mark fulfilled", () => updateDoc(d.ref, {status: m.status === "sold" ? "available" : "sold"}).then(() => box.hidden = true).catch(fail));
+    button("Remove request", () => confirm("Remove this request?") && removeListing(d.ref).then(() => box.hidden = true).catch(fail));
+  } else button("Report request", () => report(m.seller, d.id));
+  button("Back", () => box.hidden = true);
+  try {
+    if (mine) {
+      const offers = (await getDocs(collection(d.ref, "offers"))).docs.sort((a, b) => amount(a) - amount(b));
+      if (box.dataset.id !== d.id) return;
+      el("b", "", `Offers (${offers.length}), lowest price first`, area);
+      offers.forEach(o => {
+        const x = o.data(), card = el("div", "item", "", area);
+        el("div", "price", x.price, card); el("b", "", x.name, card);
+        el("div", "meta", x.when, card); el("div", "desc", x.note, card);
+        stars(card, o.id, false);
+        button("Accept and chat", () => chat(o.id, x.name, `I accept your offer of ${x.price} for “${m.what}”.`).catch(fail), card, true);
+        button("View profile", () => profile(o.id, x.name), card);
+      });
+    } else if (m.status !== "sold") {
+      const ref = doc(d.ref, "offers", me), old = (await getDoc(ref)).data() ?? {};
+      if (box.dataset.id !== d.id) return;
+      el("b", "", old.price ? "Your offer" : "Make an offer", area);
+      const field = (hint, value, max) => { const i = el("input", "", "", area); i.placeholder = hint; i.value = value ?? ""; i.maxLength = max; return i; };
+      const price = field("Your price", old.price, 30), when = field("When can you deliver?", old.when, 60), note = field("Short note", old.note, 300);
+      const send1 = button(old.price ? "Update offer" : "Send offer", async () => {
+        if (!price.value.trim()) return alert("Add your price.");
+        send1.disabled = true;
+        try {
+          if (await emailOk()) {
+            await setDoc(doc(db, "users", me), {seller: true}, {merge: true});
+            await setDoc(ref, {price: price.value.trim(), when: when.value.trim(), note: note.value.trim(), name: auth.currentUser.displayName || "Someone", at: serverTimestamp()});
+            await markBusiness(m.seller);
+            const thread = idWith(m.seller) + "_biz";
+            await setDoc(metaRef(thread, me), {open: true}, {merge: true});
+            await send({text: `My offer for “${m.what}”: ${price.value.trim()}`}, thread);
+            alert("Offer sent. Replies arrive under Chats, then Business.");
+          }
+        } catch (x) { fail(x); }
+        send1.disabled = false;
+      }, area, true);
+    }
+  } catch (e) { el("p", "note", "Could not load offers. Check that the latest rules are published.", area); }
+}
+async function storefront(uid) {
+  const box = $("detail"), me = auth.currentUser.uid;
+  box.replaceChildren(); box.dataset.id = "shop-" + uid; box.hidden = false;
+  try {
+    const [c, user, posts] = await Promise.all([card(uid), getDoc(doc(db, "users", uid)), getDocs(query(collection(db, "listings"), where("seller", "==", uid), limit(60)))]);
+    if (box.dataset.id !== "shop-" + uid) return;
+    const name = c.shop || user.data()?.name || "Store";
+    if (c.cover?.startsWith("data:image/")) el("img", "", "", box).src = c.cover;
+    el("h2", "", "🏪 " + name, box);
+    el("p", "meta", [user.data()?.verified && "✓ Verified email", c.location, c.shopHours].filter(Boolean).join(" · "), box);
+    if (c.shopAbout) el("p", "desc", c.shopAbout, box);
+    stars(box, uid, uid === me);
+    if (uid !== me) el("button", "primary", "Message store", box).onclick = () => markBusiness(uid).then(() => openChat(uid, user.data()?.name ?? name, true)).catch(fail);
+    el("button", "", "Share store", box).onclick = async () => {
+      const url = location.origin + location.pathname + "?shop=" + (c.username || uid);
+      try {
+        if (navigator.share) await navigator.share({title: name + " on Oya", url});
+        else { await navigator.clipboard.writeText(url); alert("Store link copied."); }
+      } catch (e) {}
+    };
+    const items = posts.docs.filter(d => (d.data().kind ?? "item") === "item" && d.data().status !== "sold");
+    const find = el("input", "", "", box); find.placeholder = `Search ${items.length} products`;
+    const grid = el("div", "grid", "", box);
+    items.forEach(d => {
+      const m = d.data(), tile = el("button", "mini", "", grid);
+      if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
+      el("div", "", m.what, tile); el("div", "price", m.price, tile);
+      tile.onclick = () => detail(d);
+    });
+    if (!items.length) el("p", "note", "No products listed yet.", box);
+    find.oninput = () => [...grid.children].forEach(t => t.hidden = !t.textContent.toLowerCase().includes(find.value.toLowerCase()));
+    el("button", "", "Back", box).onclick = () => box.hidden = true;
+  } catch (e) { el("p", "note", "Could not load this store.", box); el("button", "", "Back", box).onclick = () => box.hidden = true; }
 }
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
