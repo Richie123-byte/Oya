@@ -502,7 +502,7 @@ main.shop .card .media img{height:100%;max-height:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
-  reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail}
+  reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail,sendEmailVerification}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,arrayUnion,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -542,6 +542,7 @@ $("auth").onsubmit = async e => {
       const {user} = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(user, {displayName: name});
       await setDoc(doc(db, "users", user.uid), {name});
+      sendEmailVerification(user).catch(() => {});
       $("welcome").hidden = false;
       if (list.className !== "chat") home();
     } else await signInWithEmailAndPassword(auth, email, pass);
@@ -623,6 +624,7 @@ onAuthStateChanged(auth, user => {
     keyReady = setupKeys(user.uid);
     listenForCalls(user);
     watchUnread(user.uid);
+    markStatus(user).catch(() => {});
     $("admin").hidden = true;
     getDoc(doc(db, "admins", user.uid)).then(d => $("admin").hidden = !d.exists()).catch(() => {});
     stopPrefs = onSnapshot(doc(db, "users", user.uid), d => {
@@ -818,6 +820,8 @@ $("sell").onsubmit = async e => {
   const files = kind === "item" ? [...$("photo").files].slice(0, 4) : [];
   button.disabled = true; button.textContent = "Publishing…";
   try {
+    if (!await emailOk()) { button.disabled = false; button.textContent = "Post"; return; }
+    await setDoc(doc(db, "users", auth.currentUser.uid), {seller: true}, {merge: true});
     const city = $("where").value.trim(), state = $("region").value;
     const data = {cat: $("cat").value, what: $("what").value.trim(), price: $("price").value.trim(), desc: $("desc").value.trim(), state, city, where: city + ", " + state};
     if (files.length) { data.photo = await shrink(files[0], 360, 0.6); data.count = files.length; }
@@ -1012,6 +1016,7 @@ function openChat(uid, name, biz) {
   };
   chatId = idWith(uid) + (biz ? "_biz" : "");
   if (!biz) addContact(uid);
+  else setDoc(metaRef(chatId, auth.currentUser.uid), {open: true}, {merge: true}).catch(() => {});
   if (biz) $("callbtn").hidden = $("vidbtn").hidden = true;
   let cut = 0;
   $("delchat").onclick = () => { $("menu").hidden = true; askClear([{uid, biz}], () => openChat(uid, name, biz)); };
@@ -1203,7 +1208,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 36");
+    el("p", "note", "Oya version 37");
   } catch (e) { fail(e); }
 }
 
@@ -2009,7 +2014,7 @@ async function profile(uid, name) {
     const face = el("span", "av pav", name[0].toUpperCase(), box);
     if (c.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = c.photo; }
     el("h2", "", name, box);
-    el("div", "meta", [c.username && "@" + c.username, c.occupation, c.location].filter(Boolean).join(" · "), box);
+    el("div", "meta", [c.username && "@" + c.username, user.data()?.verified && "✓ Verified email", c.occupation, c.location].filter(Boolean).join(" · "), box);
     if (c.about) el("p", "desc", c.about, box);
     stars(box, uid, own);
     const row = el("div", "pbtns", "", box);
@@ -2040,7 +2045,7 @@ async function profile(uid, name) {
       action("Share", share);
     }
     const stats = el("div", "stats", "", box);
-    for (const [n, label] of [[posts.size, "Posts"], [count, "Connections"]]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }
+    for (const [n, label] of [[posts.size, "Posts"], ...(own ? [[count, "Connections"]] : [])]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }
     const connections = async () => {
       body.replaceChildren();
       [...tabs.children].forEach(t => t.className = "");
@@ -2164,6 +2169,25 @@ async function squarePhoto(file) {
   c.width = c.height = Math.min(640, side);
   c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.85);
+}
+
+async function emailOk() {
+  const user = auth.currentUser;
+  await user.reload();
+  if (!user.emailVerified) {
+    await sendEmailVerification(user).catch(() => {});
+    alert(`Verify your email first. Open the link sent to ${user.email} (check spam), then tap Post again.`);
+    return false;
+  }
+  await user.getIdToken(true);
+  await setDoc(doc(db, "users", user.uid), {verified: true}, {merge: true});
+  return true;
+}
+async function markStatus(user) {
+  const me = doc(db, "users", user.uid);
+  if (user.emailVerified) await setDoc(me, {verified: true}, {merge: true}).catch(() => {});
+  const mine = await getDocs(query(collection(db, "listings"), where("seller", "==", user.uid), limit(1)));
+  if (!mine.empty) await setDoc(me, {seller: true}, {merge: true});
 }
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
