@@ -340,6 +340,14 @@ main.shop .card .media img{height:100%;max-height:none}
 .about{padding:12px 14px;border-radius:14px;background:#2f6bff12}
 .about small{opacity:.65}
 .mini img{aspect-ratio:1;height:auto}
+#viewer{background:#000;padding:0}
+#bars,#vhead,#vseen,#vremove{position:relative;z-index:1;margin-inline:12px;text-shadow:0 1px 5px #000}
+#bars{margin-top:calc(12px + env(safe-area-inset-top,0px))}
+#vremove,#vseen{margin-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#vbody{position:absolute;inset:0}
+#vbody img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+#vimg:not([hidden])+#vtext{position:absolute;left:16px;right:16px;bottom:110px;text-shadow:0 1px 6px #000}
+#viewer #vremove{margin-top:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -362,7 +370,7 @@ main.shop .card .media img{height:100%;max-height:none}
   <section class="cbtns"><button id="mute"></button><button id="camoff"></button><button id="flip"></button><button id="hang"></button><button id="answer"></button></section>
 </div>
 <div id="menu" class="sheet" hidden>
-  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="delchat">🗑 Delete chat</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
 </div>
 <form id="del" class="sheet" hidden>
   <p>This permanently deletes your account, your posts and messages you sent.</p>
@@ -446,6 +454,9 @@ main.shop .card .media img{height:100%;max-height:none}
     <p>Join Oya and be one of the first in its community.</p><button id="introend">Get Started</button></section>
   <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
 </div>
+</div>
+<div id="wipe" class="sheet" hidden>
+  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wno">Cancel</button>
 </div>
 <form id="auth">
   <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
@@ -550,11 +561,11 @@ let firstLoad = true;
 let shared = new URLSearchParams(location.search).get("item");
 let view = 0, invited = new URLSearchParams(location.search).get("add");
 const contactsOf = uid => collection(db, "users", uid, "contacts");
-const isBiz = c => !!(c.data()?.biz && !c.data()?.mine);
+const isBiz = c => !!c.data()?.biz;
+const isMain = c => !c.data()?.biz || !!(c.data()?.mine || c.data()?.personal);
 async function markBusiness(other) {
   const me = auth.currentUser.uid, mine = doc(db, "users", me, "contacts", other), flag = {biz: true, at: serverTimestamp()};
   try {
-    if ((await getDoc(mine)).data()?.mine) return;
     bizIds.add(other);
     await setDoc(mine, flag, {merge: true});
     await setDoc(doc(db, "users", other, "contacts", me), flag, {merge: true});
@@ -579,6 +590,7 @@ async function invite() {
 
 function clear() {
   view++;
+  $("wipe").hidden = true;
   $("acceptbar").hidden = true;
   $("detail").hidden = true;
   $("emojis").hidden = true;
@@ -665,7 +677,7 @@ function home(tab = "Home") {
   stops.push(() => rowStops.forEach(s => s()));
   stops.push(onSnapshot(contactsOf(auth.currentUser.uid), async snap => {
     const v = view;
-    const people = await Promise.all(snap.docs.filter(c => isBiz(c) === (tab === "Business")).map(c => getDoc(doc(db, "users", c.id))));
+    const people = await Promise.all(snap.docs.filter(c => tab === "Business" ? isBiz(c) : isMain(c)).map(c => getDoc(doc(db, "users", c.id))));
     if (v !== view) return;
     rowStops.forEach(s => s()); rowStops = [];
     list.replaceChildren();
@@ -675,7 +687,8 @@ function home(tab = "Home") {
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
     el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
     el("button", "chip", "▦ My QR code", bar).onclick = showQR;
-    const business = tab === "Business", waiting = [...bizIds].reduce((n, id) => n + (unread[id] || 0), 0);
+    el("button", "chip", "🗑 Delete all", bar).onclick = () => askClear(others.map(d => ({uid: d.id, biz: tab === "Business"})), () => home(tab));
+    const business = tab === "Business", waiting = Object.entries(unread).reduce((n, [k, v]) => n + (k.startsWith("biz:") ? v : 0), 0);
     el("button", "chip", business ? "← All chats" : "💼 Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
     add.hidden = business;
     if (business) el("p", "note", "Buyer, seller and gig messages live here.");
@@ -686,8 +699,10 @@ function home(tab = "Home") {
       const info = el("div", "info", "", row);
       el("b", "", name, info);
       const last = el("div", "", "Tap to chat", info), at = el("small", "", "", row);
-      row.onclick = () => openChat(d.id, name);
-      row.dataset.uid = d.id;
+      const chat = idWith(d.id) + (business ? "_biz" : "");
+      const cleared = snap.docs.find(c => c.id === d.id)?.data()?.[business ? "clearedBiz" : "cleared"]?.toMillis() ?? 0;
+      row.onclick = () => openChat(d.id, name, business);
+      row.dataset.uid = business ? "biz:" + d.id : d.id;
       el("span", "badge", "", row);
       showBadges();
       card(d.id).then(c => {
@@ -695,9 +710,9 @@ function home(tab = "Home") {
         if (c.about && last.textContent === "Tap to chat") last.textContent = c.about;
         if (!prefs.hideSeen && seenText(c) === "online") av.classList.add("on");
       });
-      rowStops.push(onSnapshot(query(messages(idWith(d.id)), orderBy("at", "desc"), limit(1)), async s => {
-        const m = s.docs[0] && (await plain(idWith(d.id), s.docs[0])).data();
-        if (!m) return;
+      rowStops.push(onSnapshot(query(messages(chat), orderBy("at", "desc"), limit(1)), async s => {
+        const m = s.docs[0] && (await plain(chat, s.docs[0])).data();
+        if (!m || (m.at?.toMillis() ?? Date.now()) <= cleared) return;
         last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.loc ? "📍 Location" : m.text;
         at.textContent = time(m);
         row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
@@ -895,7 +910,7 @@ $("story").onsubmit = async e => {
   button.disabled = true;
   try {
     const me = auth.currentUser.uid;
-    const post = {text, photo: file ? await shrink(file, 560, 0.65) : "", at: serverTimestamp()};
+    const post = {text, photo: file ? await shrink(file, 1280, 0.7) : "", at: serverTimestamp()};
     await addDoc(statusOf(me), post);
     $("story").reset(); home("Vibes");
   } catch (x) { fail(x); }
@@ -938,7 +953,7 @@ $("profile").onsubmit = async e => {
       }
       if (old) await deleteDoc(doc(db, "usernames", old)).catch(() => {});
     }
-    if (file) data.photo = await shrink(file, 400, 0.7);
+    if (file) data.photo = await squarePhoto(file);
     if (cover) data.cover = await shrink(cover, 900, 0.65);
     await updateProfile(auth.currentUser, {displayName: name});
     await saveCard(data);
@@ -950,7 +965,7 @@ $("profile").onsubmit = async e => {
 
 const metaRef = (chat, uid) => doc(db, "chats", chat, "meta", uid);
 let typedAt = 0;
-function openChat(uid, name) {
+function openChat(uid, name, biz) {
   screen(name, true);
   $("callbtn").onclick = () => startCall(uid, name, false);
   $("vidbtn").onclick = () => startCall(uid, name, true);
@@ -961,12 +976,15 @@ function openChat(uid, name) {
     $("reportbtn").onclick = () => report(uid, "");
     $("menu").hidden = false;
   };
-  chatId = idWith(uid);
-  addContact(uid);
+  chatId = idWith(uid) + (biz ? "_biz" : "");
+  if (!biz) addContact(uid);
+  if (biz) $("callbtn").hidden = $("vidbtn").hidden = true;
+  let cut = 0;
+  $("delchat").onclick = () => { $("menu").hidden = true; askClear([{uid, biz}], () => openChat(uid, name, biz)); };
   $("accepttext").textContent = `Add ${name}? They can then call you and see your Vibes.`;
   $("acceptbtn").onclick = () => accept(uid);
-  stops.push(onSnapshot(doc(db, "users", auth.currentUser.uid, "contacts", uid), d => $("acceptbar").hidden = d.data()?.mine === true, () => {}));
-  $("locbtn").onclick = () => shareLocation(idWith(uid));
+  stops.push(onSnapshot(doc(db, "users", auth.currentUser.uid, "contacts", uid), d => { $("acceptbar").hidden = biz || d.data()?.mine === true; cut = d.data()?.[biz ? "clearedBiz" : "cleared"]?.toMillis() ?? 0; draw(); }, () => {}));
+  $("locbtn").onclick = () => shareLocation(idWith(uid) + (biz ? "_biz" : ""));
   let presence = {}, isTyping = false;
   const header = () => {
     $("title").textContent = "";
@@ -999,7 +1017,7 @@ function openChat(uid, name) {
     }
     if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
     let day = "";
-    msgs.forEach(d => {
+    msgs.filter(d => (d.data().at?.toMillis() ?? Date.now()) > cut).forEach(d => {
       const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
       const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
       if (label !== day) el("div", "day", day = label);
@@ -1057,7 +1075,7 @@ function openChat(uid, name) {
     older = false;
     const newest = msgs.at(-1);
     if (!newest || document.hidden) return;
-    markRead(id, newest.data().at?.toMillis() ?? Date.now()); unread[uid] = 0; showBadges();
+    markRead(id, newest.data().at?.toMillis() ?? Date.now()); unread[biz ? "biz:" + uid : uid] = 0; showBadges();
     if (!prefs.noReads && newest.data().from === uid && newest.id !== lastSeen) {
       lastSeen = newest.id;
       setDoc(metaRef(id, me), {read: serverTimestamp()}, {merge: true}).catch(() => {});
@@ -1079,7 +1097,8 @@ function openChat(uid, name) {
 async function dash() {
   const v = view, me = auth.currentUser.uid, hour = new Date().getHours();
   try {
-    const contacts = (await getDocs(contactsOf(me))).docs.map(d => d.id);
+    const linked2 = (await getDocs(contactsOf(me))).docs, contacts = linked2.map(d => d.id);
+    const cuts = Object.fromEntries(linked2.map(d => [d.id, d.data().cleared?.toMillis() ?? 0]));
     const newest = (ref, n) => getDocs(query(ref, orderBy("at", "desc"), limit(n)));
     const people = await Promise.all([me, ...contacts].map(async id => {
       const [u, st, msg] = await Promise.all([getDoc(doc(db, "users", id)),
@@ -1113,7 +1132,7 @@ async function dash() {
     }
     el("button", "chip", "All Vibes", stories).onclick = () => home("Vibes");
     el("h3", "", "Recent chats");
-    const recent = people.filter(p => p.name && p.m && !bizIds.has(p.id)).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
+    const recent = people.filter(p => p.name && p.m && (p.m.at?.toMillis() ?? Date.now()) > (cuts[p.id] ?? 0)).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
     if (!recent.length) el("button", "chip", "Invite a friend to start chatting").onclick = invite;
     recent.forEach(p => {
       const row = el("button", "row", "");
@@ -1150,7 +1169,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 34");
+    el("p", "note", "Oya version 35");
   } catch (e) { fail(e); }
 }
 
@@ -1173,7 +1192,7 @@ function send(data, id = chatId) {
         plainOk.add(id);
       }
       const peer = id.split("_").find(u => u !== auth.currentUser.uid);
-      if (!bizIds.has(peer)) accept(peer);
+      if (!id.endsWith("_biz")) accept(peer);
     }
     await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()});
   })().catch(fail);
@@ -1452,7 +1471,7 @@ $("del").onsubmit = async e => {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $("delpass").value));
     for (const d of (await getDocs(query(collection(db, "listings"), where("seller", "==", me)))).docs) await removeListing(d.ref);
     const ids = new Set([...(await getDocs(contactsOf(me))).docs.map(d => d.id), ...blocked]);
-    for (const id of ids) await wipe(query(messages(idWith(id)), where("from", "==", me)));
+    for (const id of ids) for (const chat of [idWith(id), idWith(id) + "_biz"]) await wipe(query(messages(chat), where("from", "==", me)));
     for (const id of ids) await deleteDoc(doc(db, "users", id, "ratings", me)).catch(() => {});
     for (const d of (await getDocs(statusOf(me))).docs) await removeStatus(d.ref);
     const handle = (await card(me)).username;
@@ -1627,21 +1646,25 @@ function watchUnread(me) {
     missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
     showBadges();
   }, () => {});
-  stopContacts = onSnapshot(contactsOf(me), contacts => (asks = contacts.docs.filter(d => d.data().request && !d.data().mine).length, showBadges(), bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(({id: uid}) => {
-    if (watchers[uid]) return;
-    const id = idWith(uid);
-    if (!lastRead(id)) markRead(id, Date.now());
+  const watch = (key, id) => {
+    if (watchers[key]) return;
+    const uid = key.replace("biz:", "");
+    if (key === uid && !lastRead(id)) markRead(id, Date.now());
     let first = true;
-    watchers[uid] = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(10)), snap => {
+    watchers[key] = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(10)), snap => {
       if (chatId === id && !$("back").hidden && !document.hidden && snap.docs[0])
         markRead(id, snap.docs[0].data().at?.toMillis() ?? Date.now());
       const since = lastRead(id);
       const isNew = m => m.from === uid && (m.at?.toMillis() ?? 0) > since;
-      unread[uid] = snap.docs.filter(d => isNew(d.data())).length;
+      unread[key] = snap.docs.filter(d => isNew(d.data())).length;
       if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
       first = false;
       showBadges();
     }, () => {});
+  };
+  stopContacts = onSnapshot(contactsOf(me), contacts => (asks = contacts.docs.filter(d => d.data().request && !d.data().mine).length, showBadges(), bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(c => {
+    watch(c.id, idWith(c.id));
+    if (isBiz(c)) watch("biz:" + c.id, idWith(c.id) + "_biz");
   })), fail);
 }
 
@@ -1910,7 +1933,7 @@ function detail(d) {
   } else {
     if (m.status !== "sold") el("button", "primary", gig ? "Message poster" : "Message seller", box).onclick = async () => {
       await markBusiness(m.seller);
-      openChat(m.seller, m.name);
+      openChat(m.seller, m.name, true);
       $("text").value = `Hi, is “${m.what}” still ${gig ? "open" : "available"}?`; setGo("send");
     };
     el("p", "safety", "🛡️ Stay safe: meet in a public place, check before you pay, and never share a PIN or code.", box);
@@ -1942,7 +1965,8 @@ async function profile(uid, name) {
     box.replaceChildren();
     name = user.data()?.name ?? name;
     const cover = el("div", "cover", "", box);
-    if (c.cover?.startsWith("data:image/")) el("img", "", "", cover).src = c.cover;
+    const backdrop = c.cover || c.photo;
+    if (backdrop?.startsWith("data:image/")) el("img", "", "", cover).src = backdrop;
     el("button", "cback", "←", cover).onclick = () => $("friend").hidden = true;
     const face = el("span", "av pav", name[0].toUpperCase(), box);
     if (c.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = c.photo; }
@@ -1978,7 +2002,19 @@ async function profile(uid, name) {
       action("Share", share);
     }
     const stats = el("div", "stats", "", box);
-    for (const [n, label] of [[posts.size, "Posts"], [count, "Connections"]]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); }
+    for (const [n, label] of [[posts.size, "Posts"], [count, "Connections"]]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }
+    const connections = async () => {
+      body.replaceChildren();
+      [...tabs.children].forEach(t => t.className = "");
+      const docs = (await getDocs(contactsOf(me))).docs.filter(d => isMain(d));
+      const people = (await Promise.all(docs.map(async d => ({id: d.id, on: connected(d.data()), name: await nameOf(d.id)})))).filter(p => p.name);
+      for (const [title, on] of [["Your connections", true], ["People you may know from your chats", false]]) {
+        el("b", "", title, body);
+        const group = people.filter(p => p.on === on);
+        if (!group.length) el("p", "note", "None yet.", body);
+        group.forEach(p => { const b = el("button", "chip", p.name, body); b.type = "button"; b.onclick = () => profile(p.id, p.name); });
+      }
+    };
     const tabs = el("div", "tabs", "", box), body = el("div", "pbody", "", box);
     const fresh = vibes.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000);
     const show = tab => {
@@ -2065,6 +2101,33 @@ $("introstart").onclick = $("introend").onclick = () => closeIntro("name");
 $("introin").onclick = () => closeIntro("email");
 $("intromore").onclick = () => $("introfeatures").scrollIntoView({behavior: "smooth"});
 
+function askClear(chats, after) {
+  if (!chats.length) return alert("No chats to delete.");
+  $("wtitle").textContent = chats.length > 1 ? `Delete all ${chats.length} chats?` : "Delete this chat?";
+  const run = async everyone => {
+    $("wipe").hidden = true;
+    if (!confirm(everyone ? "Remove your sent messages for everyone too? This cannot be undone." : "Delete from your view? This cannot be undone.")) return;
+    const me = auth.currentUser.uid;
+    try {
+      for (const {uid, biz} of chats) {
+        const chat = idWith(uid) + (biz ? "_biz" : "");
+        if (everyone) await wipe(query(messages(chat), where("from", "==", me)));
+        await setDoc(doc(db, "users", me, "contacts", uid), {[biz ? "clearedBiz" : "cleared"]: serverTimestamp()}, {merge: true});
+        markRead(chat, Date.now());
+      }
+      after();
+    } catch (e) { fail(e); }
+  };
+  $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
+  $("wipe").hidden = false;
+}
+async function squarePhoto(file) {
+  const img = await createImageBitmap(file), side = Math.min(img.width, img.height), c = document.createElement("canvas");
+  c.width = c.height = Math.min(640, side);
+  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
@@ -2075,9 +2138,9 @@ $("bell").onclick = async () => {
     const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(30)))).docs
       .map(d => d.data()).filter(m => !m.out && !m.answered);
     const chats = await Promise.all(Object.entries(unread).filter(([, n]) => n)
-      .map(async ([id, n]) => ({id, n, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"})));
+      .map(async ([key, n]) => { const id = key.replace("biz:", ""); return {id, n, biz: key !== id, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"}; }));
     if (v !== view) return;
-    chats.forEach(c => el("button", "row", `💬 ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name));
+    chats.forEach(c => el("button", "row", `${c.biz ? "💼" : "💬"} ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name, c.biz));
     calls.forEach(m => el("button", "row", `📞 Missed call from ${m.name} · ${time(m)}`).onclick = () => home("Calls"));
     const waiting = (await getDocs(contactsOf(me))).docs.filter(d => d.data().request && !d.data().mine);
     for (const d of waiting) {
