@@ -424,10 +424,11 @@ main.shop .card .media img{height:100%;max-height:none}
   <b>Blocked people</b><div id="blist"></div>
   <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
   <button>Save</button><button type="button" id="pvclose">Cancel</button>
+  <button type="button" id="pwipe">🗑 Delete all chats</button>
   <button type="button" id="pvdel">Delete account</button>
 </form>
 <div id="msgmenu" class="sheet" hidden>
-  <div id="reacts"></div><button id="mreply">Reply</button><button id="mfwd">Forward</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mno">Cancel</button>
+  <div id="reacts"></div><button id="mreply">Reply</button><button id="mfwd">Forward</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mhide">Delete for me</button><button id="mno">Cancel</button>
 </div>
 <div id="welcome" class="sheet" hidden>
   <h2>Welcome to Oya</h2>
@@ -513,7 +514,7 @@ main.shop .card .media img{height:100%;max-height:none}
 </form>
 <form id="story" hidden>
   <input id="saytext" placeholder="What's up?" maxlength="300">
-  <input id="saypic" type="file" accept="image/*,video/*">
+  <label>Photo or video from your gallery or camera<br><input id="saypic" type="file" accept="image/*,video/*"></label>
   <button>Post vibes</button>
 </form>
 <main id="list" hidden></main>
@@ -728,7 +729,7 @@ function home(tab = "Home") {
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
     el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
     el("button", "chip", "▦ My QR code", bar).onclick = showQR;
-    el("button", "chip", "🗑 Delete all", bar).onclick = () => askClear(others.map(d => ({uid: d.id, biz: tab === "Business"})), () => home(tab));
+    
     const business = tab === "Business", waiting = Object.entries(unread).reduce((n, [k, v]) => n + (k.startsWith("biz:") ? v : 0), 0);
     el("button", "chip", business ? "← All chats" : "💼 Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
     add.hidden = business;
@@ -753,7 +754,7 @@ function home(tab = "Home") {
       });
       rowStops.push(onSnapshot(query(messages(chat), orderBy("at", "desc"), limit(1)), async s => {
         const m = s.docs[0] && (await plain(chat, s.docs[0])).data();
-        if (!m || (m.at?.toMillis() ?? Date.now()) <= cleared) return;
+        if (!m || (m.at?.toMillis() ?? Date.now()) <= cleared || hiddenIds().has(s.docs[0].id)) return;
         last.textContent = m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : m.loc ? "📍 Location" : m.text;
         at.textContent = time(m);
         row.style.order = -Math.floor((m.at?.toMillis() ?? Date.now()) / 1000);
@@ -977,14 +978,14 @@ $("story").onsubmit = async e => {
   try {
     const me = auth.currentUser.uid;
     const video = file?.type.startsWith("video/");
-    if (video && file.size > 4e6) { button.disabled = false; return alert("That video is too big. Trim it to a few seconds (under 4 MB) and try again."); }
+    if (video && file.size > 12e6) { button.disabled = false; return alert("That video is over 12 MB. Trim it shorter in your Photos app and try again."); }
     const post = {text, photo: file && !video ? await shrink(file, 1280, 0.7) : "", at: serverTimestamp()};
     if (!video) await addDoc(statusOf(me), post);
     else {
       button.textContent = "Uploading video…";
       const ref = doc(statusOf(me)), bytes = new Uint8Array(await file.arrayBuffer()), size = 900000;
       const parts = Math.ceil(bytes.length / size);
-      for (let n = 0; n < parts; n++) await setDoc(doc(ref, "parts", String(n)), {data: Bytes.fromUint8Array(bytes.slice(n * size, (n + 1) * size))});
+      for (let n = 0; n < parts; n++) button.textContent = `Uploading video ${Math.round(n / parts * 100)}%`, await setDoc(doc(ref, "parts", String(n)), {data: Bytes.fromUint8Array(bytes.slice(n * size, (n + 1) * size))});
       await setDoc(ref, {...post, video: {type: file.type, parts}});
       button.textContent = "Post vibes";
     }
@@ -1094,7 +1095,7 @@ function openChat(uid, name, biz) {
     }
     if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
     let day = "";
-    msgs.filter(d => (d.data().at?.toMillis() ?? Date.now()) > cut).forEach(d => {
+    msgs.filter(d => (d.data().at?.toMillis() ?? Date.now()) > cut && !hiddenIds().has(d.id)).forEach(d => {
       const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
       const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
       if (label !== day) el("div", "day", day = label);
@@ -1125,6 +1126,7 @@ function openChat(uid, name, biz) {
           $("msgmenu").hidden = true;
           updateDoc(d.ref, {["react." + me]: m.react?.[me] === r ? "" : r}).catch(fail);
         };
+        $("mhide").onclick = () => hideMessage(d.id, b);
         $("medit").hidden = !mine || !m.text || m.locked; $("mdel").hidden = !mine;
         $("medit").onclick = () => {
           $("msgmenu").hidden = true;
@@ -1248,7 +1250,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 39");
+    el("p", "note", "Oya version 41");
   } catch (e) { fail(e); }
 }
 
@@ -1831,7 +1833,7 @@ async function openGroup(gid, g) {
   if (v !== view) return;
   stops.push(onSnapshot(query(messages(id), orderBy("at", "desc"), limit(100)), snap => {
     list.replaceChildren();
-    [...snap.docs].reverse().filter(d => !blocked.has(d.data().from)).forEach(d => {
+    [...snap.docs].reverse().filter(d => !blocked.has(d.data().from) && !hiddenIds().has(d.id)).forEach(d => {
       const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
       if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
@@ -1843,6 +1845,7 @@ async function openGroup(gid, g) {
       b.onclick = () => {
         $("reacts").replaceChildren();
         $("mreply").hidden = $("medit").hidden = true; $("mdel").hidden = !mine;
+        $("mhide").onclick = () => hideMessage(d.id, b);
         $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
         $("mfwd").onclick = () => forward(m);
         $("msgmenu").hidden = false;
@@ -2462,6 +2465,26 @@ function dealView(d) {
   button("Back", () => box.hidden = true);
 }
 $("mydeals").onclick = () => { $("profile").hidden = true; home("Deals"); };
+
+$("pwipe").onclick = async () => {
+  try {
+    const docs = (await getDocs(contactsOf(auth.currentUser.uid))).docs;
+    const chats = docs.flatMap(d => [{uid: d.id, biz: false}, ...(d.data().biz ? [{uid: d.id, biz: true}] : [])]);
+    $("privacy").hidden = true;
+    askClear(chats, () => home("Chats"));
+  } catch (e) { fail(e); }
+};
+
+function hiddenIds() {
+  try { return new Set(JSON.parse(localStorage.getItem("hidden-" + auth.currentUser.uid)) ?? []); } catch (e) { return new Set(); }
+}
+function hideMessage(id, bubble) {
+  $("msgmenu").hidden = true;
+  try { localStorage.setItem("hidden-" + auth.currentUser.uid, JSON.stringify([...hiddenIds().add(id)])); }
+  catch (e) { return alert("This phone could not save that."); }
+  players[id]?.pause();
+  bubble.remove();
+}
 
 $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
