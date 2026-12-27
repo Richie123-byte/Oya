@@ -268,7 +268,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 42");
+    el("p", "note", "Oya version 44");
   } catch (e) { fail(e); }
 }
 

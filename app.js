@@ -9,6 +9,9 @@ const app = initializeApp({
   messagingSenderId: "858836249844",
   appId: "1:858836249844:web:6bf85643ddd50e1e2642a1"
 });
+try {
+  initializeAppCheck(app, {provider: new ReCaptchaEnterpriseProvider("6LeMRlIuAAAAAIvU7CkpfB8CZqC5Unw27sIzE_6k"), isTokenAutoRefreshEnabled: true});
+} catch (e) { console.warn("App Check did not start", e); }
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const list = $("list"), nav = document.querySelector("nav");
@@ -26,6 +29,7 @@ $("auth").onsubmit = async e => {
   try {
     if (e.submitter.name === "up") {
       if (!name) return $("err").textContent = "Enter your name.";
+      if (pass.length < 8) return $("err").textContent = "Use a password of at least 8 characters.";
       const {user} = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(user, {displayName: name});
       await setDoc(doc(db, "users", user.uid), {name});

@@ -338,3 +338,5 @@ main.shop .card .media img{height:100%;max-height:none}
 .needcard{margin:0 12px 10px;padding:18px;border:0;border-radius:20px;font:700 15px 'Plus Jakarta Sans',system-ui;text-align:left;color:#fff;background:linear-gradient(120deg,#0a1233,#2f6bff);flex:none}
 .receipt{background:#2f6bff12;border-radius:14px;padding:14px}
 [hidden]{display:none!important}
+
+.grecaptcha-badge{visibility:hidden}
