@@ -1,0 +1,482 @@
+"use strict";
+
+function el(tag, cls, text, parent = list) {
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text;
+  if (cls.startsWith("av")) e.style.background = `hsl(${[...text].reduce((h, c) => h + c.charCodeAt(0) * 47, 200) % 360} 55% 42%)`;
+  parent.append(e);
+  return e;
+}
+
+function clear() {
+  view++;
+  $("dealform").hidden = true;
+  $("reqform").hidden = true;
+  $("wipe").hidden = true;
+  $("acceptbar").hidden = true;
+  $("detail").hidden = true;
+  $("emojis").hidden = true;
+  $("newgroup").hidden = $("pick").hidden = $("qr").hidden = true;
+  replyTo = null; $("replybar").hidden = $("friend").hidden = true;
+  $("title").onclick = null; $("title").className = "";
+  Object.values(players).forEach(p => p.pause());
+  $("msgmenu").hidden = true;
+  closeViewer();
+  stops.forEach(s => s()); stops = [];
+  if (rec) { rec.cancelled = true; rec.stop(); }
+  list.replaceChildren();
+  $("story").hidden = $("sell").hidden = $("menu").hidden = $("privacy").hidden = $("del").hidden = $("profile").hidden = $("find").hidden = true;
+}
+
+function screen(title, inChat) {
+  clear();
+  $("title").textContent = title;
+  if (title === "Oya") $("title").insertAdjacentHTML("afterbegin", LOGO);
+  $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = !inChat;
+  nav.hidden = $("out").hidden = $("prof").hidden = $("bell").hidden = inChat;
+  list.className = inChat ? "chat" : "";
+}
+
+function openChat(uid, name, biz) {
+  screen(name, true);
+  $("callbtn").onclick = () => startCall(uid, name, false);
+  $("vidbtn").onclick = () => startCall(uid, name, true);
+  $("more").onclick = () => {
+    const ref = doc(db, "users", auth.currentUser.uid, "blocked", uid), was = blocked.has(uid);
+    $("blockbtn").textContent = (was ? "Unblock " : "Block ") + name;
+    $("blockbtn").onclick = () => { (was ? deleteDoc(ref) : setDoc(ref, {at: serverTimestamp()})).catch(fail); $("menu").hidden = true; };
+    $("reportbtn").onclick = () => report(uid, "");
+    $("menu").hidden = false;
+  };
+  chatId = idWith(uid) + (biz ? "_biz" : "");
+  if (!biz) addContact(uid);
+  else setDoc(metaRef(chatId, auth.currentUser.uid), {open: true}, {merge: true}).catch(() => {});
+  if (biz) $("callbtn").hidden = $("vidbtn").hidden = true;
+  let cut = 0;
+  $("delchat").onclick = () => { $("menu").hidden = true; askClear([{uid, biz}], () => openChat(uid, name, biz)); };
+  $("accepttext").textContent = `Add ${name}? They can then call you and see your Vibes.`;
+  $("acceptbtn").onclick = () => accept(uid);
+  stops.push(onSnapshot(doc(db, "users", auth.currentUser.uid, "contacts", uid), d => { $("acceptbar").hidden = biz || d.data()?.mine === true; cut = d.data()?.[biz ? "clearedBiz" : "cleared"]?.toMillis() ?? 0; draw(); }, () => {}));
+  $("locbtn").onclick = () => shareLocation(idWith(uid) + (biz ? "_biz" : ""));
+  let presence = {}, isTyping = false;
+  const header = () => {
+    $("title").textContent = "";
+    const face = el("span", "av", name[0].toUpperCase(), $("title"));
+    if (presence.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = presence.photo; }
+    const label = el("span", "", name, $("title"));
+    const sub = isTyping ? "typing…" : prefs.hideSeen ? "" : seenText(presence);
+    if (sub) el("small", "sub", sub, label);
+  };
+  $("title").className = "peer";
+  $("title").onclick = () => profile(uid, name);
+  const wall = () => { try { return Number(localStorage.getItem("wall")) || 0; } catch (e) { return 0; } };
+  list.dataset.wall = wall();
+  $("wallbtn").onclick = () => {
+    const next = (wall() + 1) % 4;
+    try { localStorage.setItem("wall", next); } catch (e) {}
+    list.dataset.wall = next; $("menu").hidden = true;
+  };
+  stops.push(onSnapshot(cardRef(uid), d => { presence = d.data() ?? {}; header(); }, () => {}));
+  const tick = setInterval(header, 30000);
+  stops.push(() => clearInterval(tick));
+  const id = chatId, me = auth.currentUser.uid;
+  let msgs, secure, seq = 0, readAt = 0, lastTyping, lastSeen, timer;
+  const draw = () => {
+    if (!msgs) return;
+    list.replaceChildren();
+    if (secure !== undefined) {
+      const note = el("button", "day", secure ? "🔒 New messages are end-to-end encrypted" : stored ? "🔓 Not encrypted" : "🔓 Not encrypted · tap to turn on");
+      if (!stored) note.onclick = () => setupKeys(me, true);
+    }
+    if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
+    let day = "";
+    msgs.filter(d => (d.data().at?.toMillis() ?? Date.now()) > cut && !hiddenIds().has(d.id)).forEach(d => {
+      const m = d.data(), mine = m.from === me, date = m.at?.toDate() ?? new Date();
+      const label = date.toDateString() === new Date().toDateString() ? "Today" : date.toLocaleDateString([], {day: "numeric", month: "short"});
+      if (label !== day) el("div", "day", day = label);
+      const b = el("div", mine ? "msg me" : "msg", "");
+      if (m.reply) {
+        const quote = el("div", "quote", "", b);
+        el("b", "", m.reply.from === me ? "You" : name, quote); el("div", "", m.reply.text, quote);
+      }
+      if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
+      if (m.loc) place(b, m.loc);
+      else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
+      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onload = () => list.scrollTop = list.scrollHeight; }
+      else words(b, m.text);
+      const tick = !mine ? "" : m.at && readAt >= m.at.toMillis() ? " ✓✓" : " ✓";
+      el("small", "", (m.enc ? "🔒 " : "") + (m.edited ? "edited · " : "") + time(m) + tick, b);
+      const reacts = Object.values(m.react ?? {}).filter(Boolean);
+      if (reacts.length) el("span", "react", reacts.join(""), b);
+      b.onclick = e => {
+        $("mreply").hidden = false; $("mfwd").onclick = () => forward(m);
+        $("mreply").onclick = () => {
+          $("msgmenu").hidden = true;
+          replyTo = {from: m.from, text: (m.text || (m.audio ? "🎤 Voice note" : m.loc ? "📍 Location" : "📷 Photo")).slice(0, 120)};
+          $("replytext").textContent = "Replying: " + replyTo.text;
+          $("replybar").hidden = false; $("text").focus();
+        };
+        $("reacts").replaceChildren();
+        for (const r of ["❤️", "👍", "😂", "🔥", "🙏"]) el("button", "", r, $("reacts")).onclick = () => {
+          $("msgmenu").hidden = true;
+          updateDoc(d.ref, {["react." + me]: m.react?.[me] === r ? "" : r}).catch(fail);
+        };
+        $("mhide").onclick = () => hideMessage(d.id, b);
+        $("medit").hidden = !mine || !m.text || m.locked; $("mdel").hidden = !mine;
+        $("medit").onclick = () => {
+          $("msgmenu").hidden = true;
+          const text = prompt("Edit message", m.text)?.trim().slice(0, 2000);
+          if (text && text !== m.text) {
+            if (!m.enc) updateDoc(d.ref, {text, edited: true}).catch(fail);
+            else seal(id, {text, reply: m.reply, forwarded: m.forwarded}).then(x => x && updateDoc(d.ref, {...x, edited: true})).catch(fail);
+          }
+        };
+        $("mdel").onclick = () => { $("msgmenu").hidden = true; deleteDoc(d.ref).catch(fail); };
+        $("msgmenu").hidden = false;
+      };
+    });
+  };
+  keys.delete(id);
+  const v0 = view;
+  chatKey(id).then(k => { if (v0 === view) { secure = !!k; draw(); } }).catch(() => {});
+  let count = 50, older = false, unsub;
+  stops.push(() => unsub?.());
+  const listen = () => { unsub?.(); unsub = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(count)), async snap => {
+    const turn = ++seq, got = await Promise.all([...snap.docs].reverse().map(d => plain(id, d)));
+    if (turn !== seq || v0 !== view) return;
+    msgs = got; draw();
+    list.scrollTop = older ? 0 : list.scrollHeight;
+    older = false;
+    const newest = msgs.at(-1);
+    if (!newest || document.hidden) return;
+    markRead(id, newest.data().at?.toMillis() ?? Date.now()); unread[biz ? "biz:" + uid : uid] = 0; showBadges();
+    if (!prefs.noReads && newest.data().from === uid && newest.id !== lastSeen) {
+      lastSeen = newest.id;
+      setDoc(metaRef(id, me), {read: serverTimestamp()}, {merge: true}).catch(() => {});
+    }
+  }, fail); };
+  listen();
+  stops.push(() => clearTimeout(timer));
+  stops.push(onSnapshot(metaRef(id, uid), d => {
+    const m = d.data() ?? {}, typing = m.typing?.toMillis() ?? 0;
+    readAt = m.read?.toMillis() ?? 0;
+    if (lastTyping !== undefined && typing && typing !== lastTyping) {
+      isTyping = true; header();
+      clearTimeout(timer); timer = setTimeout(() => { isTyping = false; header(); }, 4000);
+    }
+    lastTyping = typing; draw();
+  }, () => {}));
+}
+
+function send(data, id = chatId) {
+  const body = {...data, ...(id === chatId && replyTo ? {reply: replyTo} : {})};
+  replyTo = null; $("replybar").hidden = true;
+  return (async () => {
+    const sealed = id.startsWith("g:") ? null : await seal(id, body);
+    if (!id.startsWith("g:")) {
+      if (!sealed && stored && !plainOk.has(id)) {
+        if (!confirm("This message will NOT be encrypted. Send it anyway?")) return;
+        plainOk.add(id);
+      }
+      const peer = id.split("_").find(u => u !== auth.currentUser.uid);
+      if (!id.endsWith("_biz")) accept(peer);
+    }
+    try { await addDoc(messages(id), {...(sealed ?? body), from: auth.currentUser.uid, at: serverTimestamp()}); }
+    catch (e) {
+      if (e.code !== "permission-denied" || id.startsWith("g:")) throw e;
+      alert("Message not sent. They may only accept messages from connections: send a request from their profile.");
+    }
+  })().catch(fail);
+}
+
+function vault(mode, job) {
+  return new Promise((done, no) => {
+    const db1 = indexedDB.open("oya-keys", 1);
+    db1.onupgradeneeded = () => db1.result.createObjectStore("keys");
+    db1.onerror = () => no(db1.error);
+    db1.onsuccess = () => {
+      const req = job(db1.result.transaction("keys", mode).objectStore("keys"));
+      req.onsuccess = () => done(req.result); req.onerror = () => no(req.error);
+    };
+  });
+}
+
+async function passKey(password, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+
+async function keep(uid, jwk, x) {
+  myKey = await crypto.subtle.importKey("jwk", jwk, curve, false, ["deriveKey"]);
+  keys.clear();
+  await vault("readwrite", store => store.put({key: myKey, x}, uid)).catch(() => {});
+}
+
+function askPassword() {
+  $("ltitle").textContent = stored ? "Unlock your chats" : "Protect your chats";
+  $("ltext").textContent = stored ? "Enter your recovery password to read encrypted chats on this device."
+    : "Create a recovery password, different from your login one. Write it down: we cannot reset it, and without it a new phone cannot read old chats.";
+  $("lfresh").hidden = !stored; $("lpass").value = ""; $("lock").hidden = false;
+}
+
+async function setupKeys(uid, asked) {
+  try {
+    stored = (await getDoc(keyRef(uid))).data();
+    const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
+    if (saved && saved.x === stored?.x) myKey = saved.key; else if (stored || asked) askPassword();
+    return "";
+  } catch (e) { return e.code || e.message; }
+}
+
+async function chatKey(chat) {
+  await keyReady;
+  if (!myKey) return null;
+  if (!keys.has(chat)) {
+    const peer = chat.split("_").find(u => u !== auth.currentUser.uid);
+    const pub = (await getDoc(doc(db, "users", peer))).data()?.pub;
+    if (!pub) return null;
+    const theirs = await crypto.subtle.importKey("jwk", pub, curve, false, []);
+    keys.set(chat, await crypto.subtle.deriveKey({name: "ECDH", public: theirs}, myKey, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]));
+  }
+  return keys.get(chat);
+}
+
+async function seal(chat, body) {
+  const key = await chatKey(chat);
+  if (!key) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(body)));
+  return {enc: Bytes.fromUint8Array(new Uint8Array(enc)), iv: Bytes.fromUint8Array(iv)};
+}
+
+async function plain(chat, d) {
+  let m = d.data();
+  if (m.enc) {
+    try {
+      const raw = await crypto.subtle.decrypt({name: "AES-GCM", iv: m.iv.toUint8Array()}, await chatKey(chat), m.enc.toUint8Array());
+      m = {...m, ...JSON.parse(new TextDecoder().decode(raw))};
+    } catch (e) { m = {...m, text: "🔒 Encrypted message", locked: true}; }
+  }
+  return {id: d.id, ref: d.ref, data: () => m};
+}
+
+function voice(bubble, id, m) {
+  const a = players[id] ??= new Audio(m.audio);
+  const box = el("div", "voice", "", bubble), button = el("button", "", "▶", box), wave = el("span", "wave", "", box);
+  for (let i = 0; i < 24; i++) el("i", "", "", wave).style.height = 6 + (id.charCodeAt(i % id.length) * (i + 3)) % 18 + "px";
+  const length = el("span", "", m.secs ? span(m.secs) : "", box);
+  const paint = () => {
+    const total = m.secs || (isFinite(a.duration) ? a.duration : 0), part = total ? a.currentTime / total : 0;
+    button.textContent = a.paused ? "▶" : "❚❚";
+    [...wave.children].forEach((bar, i) => bar.classList.toggle("played", i / 24 < part));
+    length.textContent = !a.paused ? span(a.currentTime) : m.secs ? span(m.secs) : "";
+  };
+  a.ontimeupdate = a.onplay = a.onpause = a.onended = paint;
+  paint();
+  button.onclick = e => {
+    e.stopPropagation();
+    if (!a.paused) return a.pause();
+    Object.values(players).forEach(p => p.pause());
+    a.play().catch(() => alert("This voice note can't play on this phone."));
+  };
+}
+
+async function record() {
+  const id = chatId;
+  const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  const r = new MediaRecorder(stream, {audioBitsPerSecond: 24000}), parts = [];
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearTimeout(r.timer);
+    rec = null; setGo("mic"); $("text").placeholder = "Message";
+    if (r.cancelled) return;
+    const file = new FileReader();
+    file.onload = () => file.result.length < 900000 ? send({audio: file.result, secs: Math.max(1, Math.round((Date.now() - r.started) / 1000))}, id) : alert("Voice note too long.");
+    file.readAsDataURL(new Blob(parts, {type: r.mimeType || "audio/webm"}));
+  };
+  r.start(); r.started = Date.now(); rec = r;
+  r.timer = setTimeout(() => r.state === "recording" && r.stop(), 60000);
+  setGo("stop"); $("text").placeholder = "Recording… tap stop to send";
+}
+
+async function report(about, item) {
+  const reason = prompt("Why are you reporting this?")?.trim();
+  if (!reason) return;
+  try {
+    await addDoc(collection(db, "reports"), {from: auth.currentUser.uid, about, item, reason: reason.slice(0, 500), at: serverTimestamp()});
+    $("menu").hidden = true;
+    alert("Report sent.");
+  } catch (e) { fail(e); }
+}
+
+async function saveCard(data) {
+  await setDoc(cardRef(auth.currentUser.uid), data, {merge: true});
+  await setDoc(doc(db, "users", auth.currentUser.uid), {photo: deleteField(), about: deleteField()}, {merge: true});
+}
+
+async function wipe(q) { for (const d of (await getDocs(q)).docs) await deleteDoc(d.ref); }
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "Use white theme" : "Use dark theme";
+  try { localStorage.setItem("theme", theme); } catch (e) {}
+}
+
+function setGo(k) { $("go").innerHTML = svg(k); }
+
+function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) || 0; } catch (e) { return 0; } }
+
+function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
+
+function showBadges() {
+  const label = n => n > 9 ? "9+" : String(n);
+  const tab = nav.querySelector('[data-t="Chats"]');
+  const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
+  const total = Object.values(unread).reduce((a, b) => a + b, 0);
+  $("bell").classList.toggle("new", total + missed + asks > 0);
+  const phone = nav.querySelector('[data-t="Calls"]');
+  const count = phone.querySelector(".badge") ?? el("span", "badge", "", phone);
+  count.textContent = label(missed); count.hidden = !missed;
+  mark.textContent = label(total); mark.hidden = !total;
+  list.querySelectorAll(".row[data-uid]").forEach(row => {
+    const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
+    badge.textContent = label(n); badge.hidden = !n;
+  });
+}
+
+function watchUnread(me) {
+  watchers.calls = onSnapshot(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(20)), snap => {
+    const since = lastRead("calls");
+    missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
+    showBadges();
+  }, () => {});
+  const watch = (key, id) => {
+    if (watchers[key]) return;
+    const uid = key.replace("biz:", "");
+    if (key === uid && !lastRead(id)) markRead(id, Date.now());
+    let first = true;
+    watchers[key] = onSnapshot(query(messages(id), orderBy("at", "desc"), limit(10)), snap => {
+      if (chatId === id && !$("back").hidden && !document.hidden && snap.docs[0])
+        markRead(id, snap.docs[0].data().at?.toMillis() ?? Date.now());
+      const since = lastRead(id);
+      const isNew = m => m.from === uid && (m.at?.toMillis() ?? 0) > since;
+      unread[key] = snap.docs.filter(d => isNew(d.data())).length;
+      if (!first && snap.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
+      first = false;
+      showBadges();
+    }, () => {});
+  };
+  stopContacts = onSnapshot(contactsOf(me), contacts => (asks = contacts.docs.filter(d => d.data().request && !d.data().mine).length, showBadges(), bizIds = new Set(contacts.docs.filter(isBiz).map(c => c.id)), contacts.docs.forEach(c => {
+    watch(c.id, idWith(c.id));
+    if (isBiz(c)) watch("biz:" + c.id, idWith(c.id) + "_biz");
+  })), fail);
+}
+
+function seenText(c) {
+  const at = c.seen?.toDate();
+  if (!at) return "";
+  if (c.online && Date.now() - at < 150000) return "online";
+  const day = at.toDateString() === new Date().toDateString() ? "today" : at.toLocaleDateString([], {day: "numeric", month: "short"});
+  return `last seen ${day} ${at.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`;
+}
+
+async function people() {
+  const ids = (await getDocs(contactsOf(auth.currentUser.uid))).docs.map(d => d.id).filter(id => !blocked.has(id));
+  return (await Promise.all(ids.map(async id => ({id, name: await nameOf(id)})))).filter(p => p.name);
+}
+
+async function forward(m) {
+  $("msgmenu").hidden = true;
+  try {
+    const [friends, mine] = await Promise.all([people(), getDocs(myGroups())]);
+    const data = {forwarded: true};
+    for (const k of ["text", "photo", "audio", "secs", "loc"]) if (m[k]) data[k] = m[k];
+    $("ptitle").textContent = "Forward to"; $("targets").replaceChildren();
+    const all = [...friends.map(p => [idWith(p.id), p.name]), ...mine.docs.map(d => ["g:" + d.id, "👥 " + d.data().name])];
+    all.forEach(([to, name]) => el("button", "", name, $("targets")).onclick = () => {
+      send(data, to); $("pick").hidden = true; alert("Forwarded.");
+    });
+    $("pick").hidden = false;
+  } catch (e) { fail(e); }
+}
+
+function words(bubble, text = "") {
+  const only = /\p{Extended_Pictographic}/u.test(text) && /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\s]+$/u.test(text) && [...text].length <= 8;
+  el("span", only ? "big" : "", text, bubble);
+}
+
+function emojiPanel(tab) {
+  const panel = $("emojis");
+  panel.replaceChildren();
+  const tabs = el("div", "etabs", "", panel), grid = el("div", "egrid", "", panel);
+  for (const key in sets) {
+    const b = el("button", key === tab ? "on" : "", key, tabs);
+    b.type = "button"; b.onclick = () => emojiPanel(key);
+  }
+  for (const face of sets[tab].split(" ")) el("button", "", face, grid).onclick = () => {
+    const box = $("text"), at = box.selectionStart ?? box.value.length;
+    if (box.value.length + face.length > 2000) return;
+    box.setRangeText(face, at, box.selectionEnd ?? at, "end");
+    setGo("send");
+  };
+}
+
+function place(bubble, {lat, lng}) {
+  const link = el("a", "place", "📍 Location · Open map", bubble);
+  link.href = `https://www.google.com/maps?q=${Number(lat)},${Number(lng)}`; link.target = "_blank"; link.rel = "noopener";
+  link.onclick = e => e.stopPropagation();
+}
+
+function shareLocation(chat) {
+  $("menu").hidden = true;
+  if (!confirm("Send where you are now to this chat?")) return;
+  navigator.geolocation.getCurrentPosition(p => send({loc: {lat: p.coords.latitude, lng: p.coords.longitude}}, chat),
+    () => alert("Allow location access in your browser's site settings, then try again."), {enableHighAccuracy: true, timeout: 15000});
+}
+
+async function checkUpdate() {
+  if (document.hidden || call) return;
+  try {
+    const reply = await fetch(location.pathname, {method: "HEAD", cache: "no-store"});
+    const live = Date.parse(reply.headers.get("last-modified"));
+    if (!(live > Date.parse(document.lastModified) + 2000) || sessionStorage.getItem("updated") === String(live)) return;
+    sessionStorage.setItem("updated", live);
+    const next = new URL(location.href);
+    next.searchParams.set("u", live);
+    location.replace(next);
+  } catch (e) {}
+}
+
+function askClear(chats, after) {
+  if (!chats.length) return alert("No chats to delete.");
+  $("wtitle").textContent = chats.length > 1 ? `Delete all ${chats.length} chats?` : "Delete this chat?";
+  const run = async everyone => {
+    $("wipe").hidden = true;
+    if (!confirm(everyone ? "Remove your sent messages for everyone too? This cannot be undone." : "Delete from your view? This cannot be undone.")) return;
+    const me = auth.currentUser.uid;
+    try {
+      for (const {uid, biz} of chats) {
+        const chat = idWith(uid) + (biz ? "_biz" : "");
+        if (everyone) await wipe(query(messages(chat), where("from", "==", me)));
+        await setDoc(doc(db, "users", me, "contacts", uid), {[biz ? "clearedBiz" : "cleared"]: serverTimestamp()}, {merge: true});
+        markRead(chat, Date.now());
+      }
+      after();
+    } catch (e) { fail(e); }
+  };
+  $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
+  $("wipe").hidden = false;
+}
+
+function hiddenIds() {
+  try { return new Set(JSON.parse(localStorage.getItem("hidden-" + auth.currentUser.uid)) ?? []); } catch (e) { return new Set(); }
+}
+
+function hideMessage(id, bubble) {
+  $("msgmenu").hidden = true;
+  try { localStorage.setItem("hidden-" + auth.currentUser.uid, JSON.stringify([...hiddenIds().add(id)])); }
+  catch (e) { return alert("This phone could not save that."); }
+  players[id]?.pause();
+  bubble.remove();
+}
