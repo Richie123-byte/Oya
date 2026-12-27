@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6bff">
+<title>Oya</title>
+<meta name="description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:title" content="Oya: chat, call and trade">
+<meta property="og:description" content="Chat, call, buy, sell and find gigs on Oya.">
+<meta property="og:url" content="https://richie123-byte.github.io/Oya/">
+<meta property="og:image" content="https://richie123-byte.github.io/Oya/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="styles.css?v=43">
+</head>
+<body>
+<div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
+<header>
+  <button id="back" aria-label="Back" hidden>←</button>
+  <b id="title">Oya</b>
+  <button id="vidbtn" aria-label="Video call" hidden>📹</button>
+  <button id="callbtn" aria-label="Voice call" hidden>📞</button>
+  <button id="more" aria-label="Report or block" hidden>⋮</button>
+  <button id="bell" aria-label="Activity" hidden></button>
+  <button id="prof" aria-label="My profile" hidden>👤</button>
+  
+</header>
+<nav hidden><button data-t="Home"><i><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg></i>Home</button><button data-t="Chats"><i><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></i>Chats</button><button data-t="Market"><i><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg></i>Market</button><button data-t="Gigs"><i><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg></i>Gigs</button><button data-t="Calls"><i><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></i>Calls</button></nav>
+<div id="call" hidden>
+  <video id="remote" autoplay playsinline></video><video id="mine" autoplay playsinline muted></video>
+  <section class="cinfo"><span id="callav"></span><b id="who"></b><p id="state" aria-live="polite"></p></section>
+  <section class="cbtns"><button id="mute"></button><button id="camoff"></button><button id="flip"></button><button id="hang"></button><button id="answer"></button></section>
+</div>
+<div id="menu" class="sheet" hidden>
+  <button id="blockbtn"></button><button id="reportbtn">Report this person</button><button id="locbtn">📍 Share my location</button><button id="delchat">🗑 Delete chat</button><button id="wallbtn">Change wallpaper</button><button id="closemenu">Cancel</button>
+</div>
+<form id="del" class="sheet" hidden>
+  <p>This permanently deletes your account, your posts and messages you sent.</p>
+  <input id="delpass" type="password" placeholder="Your password" required>
+  <button>Delete my account</button><button type="button" id="delno">Cancel</button>
+</form>
+<form id="lock" class="sheet" hidden>
+  <h2 id="ltitle"></h2><p id="ltext"></p>
+  <input id="lpass" type="password" minlength="8" placeholder="Recovery password (8+ characters)" autocomplete="off" required>
+  <button>Continue</button><button type="button" id="lfresh">Forgot it? Start fresh</button><button type="button" id="llater">Later</button>
+</form>
+<form id="profile" class="sheet" hidden>
+  <h2>My profile</h2><img id="myav" alt="Your photo" hidden>
+  <input id="pname" placeholder="Name" maxlength="40" required>
+  <input id="puser" placeholder="Username (letters, numbers, _)" maxlength="20" autocapitalize="off">
+  <textarea id="pabout" placeholder="Bio" maxlength="200"></textarea>
+  <input id="pjob" placeholder="Occupation (optional)" maxlength="60">
+  <input id="ploc" placeholder="Location (optional)" maxlength="60">
+  <input id="pskills" placeholder="Skills, separated by commas" maxlength="150">
+  <input id="plikes" placeholder="Interests, separated by commas" maxlength="150">
+  <input id="pshop" placeholder="Store name (opens your storefront)" maxlength="40">
+  <textarea id="pshopabout" placeholder="What your store sells" maxlength="300"></textarea>
+  <input id="pshophours" placeholder="Opening hours and delivery" maxlength="100">
+  <label>Cover photo <input id="pcover" type="file" accept="image/*"></label>
+  <label>Profile photo <input id="ppic" type="file" accept="image/*"></label>
+  <button type="button" id="pdel">Remove photo</button>
+  <button>Save</button><button type="button" id="admin" hidden>Admin dashboard</button><button type="button" id="theme"></button><button type="button" id="out" hidden>Sign out</button><button type="button" id="e2ebtn">🔒 Encrypted chats</button><button type="button" id="mydeals">🤝 My deals</button><button type="button" id="mypage">My public profile</button><button type="button" id="about">About Oya</button><a href="terms.html">Terms and conditions</a><a href="privacy.html">Privacy policy</a><button type="button" id="popen">Privacy settings</button><button type="button" id="pclose">Back</button>
+</form>
+<input id="find" placeholder="Search chats" hidden>
+<div id="viewer" hidden>
+  <div id="bars"></div>
+  <div id="vhead"><b id="vname"></b><button id="vclose">✕</button></div>
+  <div id="vbody"><img id="vimg" alt="Vibes photo"><video id="vvid" playsinline controls hidden></video><p id="vtext"></p></div>
+  <button id="vseen"></button>
+  <button id="vremove">Remove this vibe</button>
+</div>
+<form id="privacy" class="sheet" hidden>
+  <h2>Privacy</h2>
+  <label><input type="checkbox" id="pstatus">Show my vibes to my contacts</label>
+  <label><input type="checkbox" id="pphoto">Only contacts see my photo and About</label>
+  <label><input type="checkbox" id="pviews">Share and see Vibes views</label>
+  <label><input type="checkbox" id="preads">Send read receipts</label>
+  <label><input type="checkbox" id="pmsg">Only connections and people I added can send personal messages</label>
+  <label><input type="checkbox" id="pseen">Show when I am online and last seen</label>
+  <b>Blocked people</b><div id="blist"></div>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+  <button>Save</button><button type="button" id="pvclose">Cancel</button>
+  <button type="button" id="pwipe">🗑 Delete all chats</button>
+  <button type="button" id="pvdel">Delete account</button>
+</form>
+<div id="msgmenu" class="sheet" hidden>
+  <div id="reacts"></div><button id="mreply">Reply</button><button id="mfwd">Forward</button><button id="medit">Edit message</button><button id="mdel">Delete for everyone</button><button id="mhide">Delete for me</button><button id="mno">Cancel</button>
+</div>
+<div id="welcome" class="sheet" hidden>
+  <h2>Welcome to Oya</h2>
+  <p>💬 Tap <b>Invite a friend</b> to start chatting.</p>
+  <p>🛍️ Sell items or post jobs in <b>Market</b> and <b>Gigs</b>.</p>
+  <p>🔒 Set who sees your details under your profile.</p>
+  <p>⚠️ Never pay for something you haven't seen.</p>
+  <button id="go2">Get started</button>
+</div>
+<div id="detail" class="sheet" hidden></div>
+<div id="friend" class="sheet" hidden>
+  <div id="fmore"></div>
+</div>
+<form id="newgroup" class="sheet" hidden>
+  <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
+  <button>Create group</button><button type="button" id="gclose">Cancel</button>
+</form>
+<div id="pick" class="sheet" hidden><b id="ptitle"></b><div id="targets"></div><button id="pclose2">Cancel</button></div>
+<div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
+<div id="intro" role="dialog" aria-label="Discover Oya" hidden>
+<div class="iwrap">
+  <header class="itop"><span id="intrologo">Oya</span><button id="introskip">Sign in</button></header>
+  <section class="hero2">
+    <div><h1>Welcome to Oya.</h1>
+    <p>More than just a social platform. Connect with people, discover opportunities, buy and sell, and share your world. Everything starts with Oya.</p>
+    <div class="icta"><button id="introstart">Get Started</button><button id="introin" hidden>Sign in</button></div>
+    <button id="intromore">See what's inside ↓</button></div>
+    <svg class="art" viewBox="0 0 320 220" role="img" aria-label="People chatting, shopping and finding work, connected through Oya"><path class="links" d="M160 110 55 45M160 110 265 45M160 110 55 175M160 110 265 175"/><g class="node"><circle cx="55" cy="45" r="32"/><path transform="translate(37 27) scale(1.5)" d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></g><g class="node"><circle cx="265" cy="45" r="32"/><path transform="translate(247 27) scale(1.5)" d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></g><g class="node"><circle cx="55" cy="175" r="32"/><path transform="translate(37 157) scale(1.5)" d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></g><g class="node"><circle cx="265" cy="175" r="32"/><path transform="translate(247 157) scale(1.5)" d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0"/></g><circle cx="160" cy="110" r="44" fill="#fff"/><circle cx="160" cy="110" r="20" fill="none" stroke="#2f6bff" stroke-width="12"/><circle cx="192" cy="77" r="12" fill="#ff8a3d"/></svg>
+  </section>
+  <section id="introfeatures"><article><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0"/></svg><h3>Market</h3><p>Discover products, explore great finds and sell your goods to people on Oya.</p><small>No in-app payments. Check items before you pay.</small></article><article><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16"/></svg><h3>Gigs</h3><p>Discover opportunities, showcase your skills and connect with people looking for services.</p></article><article><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg><h3>Chats</h3><p>Connect with people, start conversations and build meaningful relationships.</p></article><article><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg><h3>Vibes</h3><p>Share your moments, express yourself and see what your contacts are up to.</p><small>Vibes disappear after 24 hours.</small></article><article><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><h3>Calls</h3><p>Stay connected through voice and video calls.</p><small>Calls ring while Oya is open.</small></article></section>
+  <section class="why"><h2>Everything you need to connect, discover and grow.</h2>
+    <p>Oya brings your conversations, a marketplace and opportunities into one place, so a chat can become a sale and a skill can become a job.</p></section>
+  <section class="why last"><h2>Your journey starts here.</h2>
+    <p>Join Oya and be one of the first in its community.</p><button id="introend">Get Started</button></section>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+</div>
+</div>
+<div id="wipe" class="sheet" hidden>
+  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wno">Cancel</button>
+</div>
+<form id="reqform" class="sheet" hidden>
+  <h2>What do you need?</h2>
+  <input id="rwhat" placeholder="e.g. Plumber needed, or a used iPhone" maxlength="80" required>
+  <select id="rcat" aria-label="Category"></select>
+  <input id="rbudget" placeholder="Budget, e.g. ₦20,000" maxlength="30" required>
+  <textarea id="rdesc" placeholder="Details: what, when, condition" maxlength="1000"></textarea>
+  <select id="rregion" aria-label="State" required></select>
+  <input id="rcity" placeholder="City or area" maxlength="60" required>
+  <label>Photo (optional) <input id="rphoto" type="file" accept="image/*"></label>
+  <button>Post request</button><button type="button" id="rclose">Cancel</button>
+</form>
+<form id="dealform" class="sheet" hidden>
+  <h2>Create a deal</h2><p id="dwho"></p>
+  <input id="dtitle" placeholder="Product or service" maxlength="100" required>
+  <input id="dprice" placeholder="Agreed price" maxlength="30" required>
+  <select id="dmethod" aria-label="How it reaches you"><option>Delivery</option><option>Collection</option><option>Service at my place</option><option>Online service</option></select>
+  <textarea id="dnote" placeholder="Where, when and any other agreement" maxlength="300" required></textarea>
+  <p class="safety">Oya holds no money. Check before you pay.</p>
+  <button>Send to seller</button><button type="button" id="dclose">Cancel</button>
+</form>
+<form id="auth">
+  <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
+  <input id="name" placeholder="Your name (new accounts)" maxlength="40">
+  <input id="email" type="email" placeholder="Email" required>
+  <input id="pass" type="password" placeholder="Password (new accounts: 8 or more)" required minlength="6">
+  <button name="in">Sign in</button>
+  <button name="up">Create account</button>
+  <button type="button" id="forgot">Forgot password?</button>
+  <p id="err" role="alert"></p>
+  <small>By creating an account you agree to the Terms and Privacy policy, and confirm you are 13 or older.</small>
+  <small>Protected by reCAPTCHA. Google <a href="https://policies.google.com/privacy">Privacy</a> and <a href="https://policies.google.com/terms">Terms</a> apply.</small>
+  <button type="button" id="about2">About Oya</button>
+  <a href="terms.html">Terms and conditions</a> <a href="privacy.html">Privacy policy</a>
+</form>
+<form id="sell" hidden>
+  <input id="what" placeholder="What are you selling?" required maxlength="80">
+  <input id="price" placeholder="Price, e.g. ₦5,000" required maxlength="30">
+  <select id="cat" aria-label="Category"></select>
+  <textarea id="desc" placeholder="Description: condition, size, details" maxlength="1000"></textarea>
+  <select id="region" aria-label="State" required></select>
+  <input id="where" placeholder="City or area" required maxlength="60">
+  <input id="photo" type="file" accept="image/*" multiple aria-label="Up to 4 photos">
+  <button>Post</button><button type="button" id="sellclose">Cancel</button>
+</form>
+<form id="story" hidden>
+  <input id="saytext" placeholder="What's up?" maxlength="300">
+  <label>Photo or video from your gallery or camera<br><input id="saypic" type="file" accept="image/*,video/*"></label>
+  <button>Post vibes</button>
+</form>
+<main id="list" hidden></main>
+<div id="emojis" hidden></div>
+<div id="acceptbar" hidden><span id="accepttext"></span><button id="acceptbtn">Add</button></div>
+<div id="replybar" hidden><span id="replytext"></span><button id="replyx" aria-label="Cancel reply">✕</button></div>
+<form id="send" hidden>
+  <button type="button" id="emo" aria-label="Emojis">😊</button>
+  <button type="button" id="cam" aria-label="Send photo">📷</button>
+  <input id="pic" type="file" accept="image/*" hidden>
+  <input id="text" placeholder="Message" autocomplete="off" maxlength="2000">
+  <button id="go">🎤</button>
+</form>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,
+  reauthenticateWithCredential,EmailAuthProvider,deleteUser,sendPasswordResetEmail,sendEmailVerification}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,arrayUnion,Bytes,arrayRemove,getCountFromServer,deleteField,getDoc,getDocs,doc,setDoc,deleteDoc,updateDoc,where,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp}
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeAppCheck, ReCaptchaV3Provider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
+Object.assign(window, {initializeAppCheck, ReCaptchaV3Provider, initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, reauthenticateWithCredential, EmailAuthProvider, deleteUser, sendPasswordResetEmail, sendEmailVerification, getFirestore, arrayUnion, Bytes, arrayRemove, getCountFromServer, deleteField, getDoc, getDocs, doc, setDoc, deleteDoc, updateDoc, where, collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp});
+for (const file of ["chat.js", "calls.js", "social.js", "market.js", "app.js"]) {
+  await new Promise((done, stop) => {
+    const script = document.createElement("script");
+    script.src = file + "?v=43"; script.onload = done; script.onerror = stop;
+    document.body.append(script);
+  }).catch(() => {
+    document.getElementById("splash").textContent = "Oya could not load " + file + ". Upload all the files.";
+    throw new Error(file);
+  });
+}
+</script>
+</body>
+</html>
