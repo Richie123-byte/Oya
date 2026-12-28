@@ -72,7 +72,7 @@ nav .on i{background:#dbe7ff}
 [data-theme=dark] .info div,[data-theme=dark] .note,[data-theme=dark] nav button{color:#94a3b8}
 [data-theme=dark] nav .on{color:#7aa7ff}
 [data-theme=dark] nav .on i{background:#1e3a8a}
-body,nav button,input,button{font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+body,nav button,input,button{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,Roboto,sans-serif}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 header{background:#fff;color:#0a1233;border-bottom:1px solid #e6ecf8;min-height:58px}
 header b{color:#2f6bff;font-weight:800;letter-spacing:-.4px}
@@ -251,7 +251,7 @@ main>.act{padding:12px 16px;font-size:14px}
 .iwrap{max-width:1000px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(30px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:44px;text-align:center}
 #intro .itop{background:none;border:0;padding:0;min-height:0;display:flex;justify-content:space-between;color:#fff}
 #intrologo{font-size:22px;font-weight:800}
-#intro button{font:600 16px 'Plus Jakarta Sans',system-ui,sans-serif;border:1px solid #ffffff44;border-radius:30px;background:none;color:#fff;padding:12px 22px;cursor:pointer}
+#intro button{font:600 16px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,Roboto,sans-serif;border:1px solid #ffffff44;border-radius:30px;background:none;color:#fff;padding:12px 22px;cursor:pointer}
 #introstart,#introend{background:#2f6bff!important;border-color:#2f6bff!important;box-shadow:0 8px 24px #2f6bff66}
 #intro #intromore{border:0;color:#9db8ff}
 #intro #introskip{padding:9px 20px}
@@ -280,7 +280,7 @@ main.shop{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padd
 [data-theme=dark] main.shop,[data-theme=dark] main.store{background:#050918}
 .tabs{display:flex;background:#fff;border-bottom:1px solid #dfe5f2;flex:none}
 main.shop .tabs{margin-inline:-8px}
-.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;font:600 14px 'Plus Jakarta Sans',system-ui;color:#66718f;padding:12px}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;font:600 14px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,Roboto;color:#66718f;padding:12px}
 .tabs .on{color:#2f6bff;border-color:#2f6bff}
 .tiles{display:flex;gap:6px;overflow-x:auto;background:#fff;padding:10px 8px;flex:none;border-radius:12px;min-height:max-content}
 .tiles button{flex:none;width:70px;background:none;border:0;color:inherit;font:inherit;display:grid;justify-items:center;gap:4px}
@@ -335,7 +335,7 @@ main.shop .card .media img{height:100%;max-height:none}
 .actions{grid-template-columns:repeat(5,1fr);gap:4px}
 .offers{display:flex;flex-direction:column;gap:10px;flex:none}
 #detail .grid{padding:0}
-.needcard{margin:0 12px 10px;padding:18px;border:0;border-radius:20px;font:700 15px 'Plus Jakarta Sans',system-ui;text-align:left;color:#fff;background:linear-gradient(120deg,#0a1233,#2f6bff);flex:none}
+.needcard{margin:0 12px 10px;padding:18px;border:0;border-radius:20px;font:700 15px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,Roboto;text-align:left;color:#fff;background:linear-gradient(120deg,#0a1233,#2f6bff);flex:none}
 .receipt{background:#2f6bff12;border-radius:14px;padding:14px}
 [hidden]{display:none!important}
 
@@ -416,3 +416,78 @@ html[data-theme] #auth input{padding:15px 16px}
 html[data-theme] #auth{gap:12px;background:radial-gradient(circle at 50% 0,#2f6bff33,transparent 60%)}
 html[data-theme] .skel{background:var(--soft)}
 html[data-theme] main.store>.tools{padding:10px 12px}
+
+/* concept match: type and proportions */
+body,input,button,textarea,select,nav button{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,sans-serif}
+html[data-theme=dark]{--bg:#040a22;--card:#0b153a;--soft:#132158;--line:#1a2a66;--blue:#1f6bff;--grad:linear-gradient(135deg,#2a76ff,#0f4fe0)}
+html[data-theme] header b{font-size:23px;letter-spacing:-.3px}
+html[data-theme] header{border-bottom-color:transparent}
+html[data-theme] main>h3,html[data-theme] .sect h3{font-size:17px;font-weight:700}
+.sect{display:flex;justify-content:space-between;align-items:center;margin:18px 16px 8px;flex:none}
+.sect button{background:none;border:0;color:var(--blue);font-size:13px;font-weight:600}
+html[data-theme] .hero{margin:6px 14px 10px;padding:16px 18px}
+html[data-theme] .hero small{font-size:14px}
+html[data-theme] .hero h2{font-size:21px;margin:2px 0}
+html[data-theme] .needcard{margin:0 14px 10px;padding:14px 16px;font-size:14px;font-weight:600}
+html[data-theme] .actions{padding:0 14px}
+html[data-theme] .actions small{font-weight:500;font-size:11.5px;color:var(--text)}
+html[data-theme] .story{width:62px}
+html[data-theme] .story .av{width:56px;height:56px}
+html[data-theme] .story small{font-size:11.5px}
+html[data-theme] .av.plus{background:var(--grad)!important;font-size:26px;font-weight:400}
+html[data-theme] .stories{gap:14px}
+.group{margin:0 12px;background:var(--card);border:1px solid var(--line);border-radius:18px;flex:none;overflow:hidden}
+html[data-theme] .group .row{margin:0;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 12px}
+html[data-theme] .row .av{width:46px;height:46px;font-size:17px}
+html[data-theme] .info b{font-size:14.5px}
+html[data-theme] .info div{font-size:13px}
+.side{display:grid;justify-items:end;gap:5px}
+.side small{font-size:11.5px;color:var(--muted)}
+html[data-theme] nav button{font-size:11px;font-weight:600}
+html[data-theme] nav i{width:40px}
+/* chat */
+html[data-theme] header .av{width:42px;height:42px}
+html[data-theme] header b.peer{font-size:17px}
+.msg{font-size:15.5px}
+.msg small{font-size:11px}
+html[data-theme] .msg.me{border-radius:18px 18px 6px 18px}
+html[data-theme] .msg:not(.me){border-radius:18px 18px 18px 6px}
+.voice button{width:40px;height:40px}
+.wave i{width:2.5px}
+html[data-theme] #send{gap:8px;padding-inline:10px}
+#send #cam{order:1}#send input#text{order:2;padding-right:46px}#send #emo{order:3;width:36px;margin-left:-48px;color:var(--muted)}#send #go{order:4}
+html[data-theme] #send #emo{background:none;color:var(--muted)}
+/* market */
+html[data-theme] #find{margin:6px 14px;padding:13px 16px 13px 42px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d9bc4' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5'/%3E%3C/svg%3E") 14px 50%/19px no-repeat}
+html[data-theme] .tiles small{font-size:11.5px;color:var(--text)}
+.promo{grid-column:1/-1;margin:4px 6px 8px;padding:18px;border-radius:20px;color:#fff;background:radial-gradient(circle at 88% 30%,#4d8dff 0 52px,transparent 53px),linear-gradient(120deg,#0c2a86,#1f6bff);flex:none}
+.promo h2{font-size:24px}.promo p{font-size:13px;opacity:.9;margin:4px 0 12px;max-width:70%}
+.promo button{background:#fff;color:#0b1a4a;border:0;border-radius:20px;padding:8px 16px;font-weight:700;font-size:13px}
+.cardinfo{display:flex;flex-direction:column;align-items:flex-start}
+html[data-theme] main.shop .card .price{order:-1;font-size:17px;margin:6px 0 2px}
+html[data-theme] .card .title{font-weight:500}
+html[data-theme] .card .meta{font-size:11.5px}
+.ptitle{padding:6px 16px 4px;flex:none;width:100%}
+.ptitle h2{font-size:24px}.ptitle p{color:var(--muted);font-size:13.5px}
+html[data-theme] main.store .tiles span{display:none}
+html[data-theme] main.store .tiles button{width:auto;padding:8px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+html[data-theme] main.store .tiles button.on{background:var(--grad);border-color:transparent;color:#fff}
+html[data-theme] main.store .tiles .on small{color:#fff}
+html[data-theme] main.store .card.gig .title{font-weight:700;font-size:14.5px}
+html[data-theme] main>.act.wide{position:static;margin:8px 14px 12px;box-shadow:none;padding:13px;width:calc(100% - 28px);flex:none}
+/* notifications */
+html[data-theme] .row[data-kind]{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0 16px;padding:12px 0;font-size:14px}
+.row[data-kind]::after{content:"→";margin-left:auto;color:var(--muted)}
+/* profile */
+html[data-theme] .sheet .pbtns{gap:8px}
+html[data-theme] .sheet .pbtns button,html[data-theme] .sheet .pbtns button.main{font-size:13px;font-weight:600;padding:0 6px;height:36px;border-radius:20px;white-space:nowrap;flex:1 1 auto}
+html[data-theme] #friend h2{font-size:20px}
+html[data-theme] #friend .stats{gap:0}
+html[data-theme] #friend .stats div{background:none;border:0;box-shadow:none;padding:2px}
+html[data-theme] #friend .stats b{font-size:17px}
+html[data-theme] #friend .stats small{font-size:12px;color:var(--muted)}
+html[data-theme] #friend .tabs button{font-size:13.5px;padding:10px}
+.cover{height:150px}
+.av.pav{cursor:pointer}
+.zoom{position:fixed;inset:0;z-index:30;background:#000e;display:grid;place-items:center;padding:16px}
+.zoom img{max-width:100%;max-height:90vh;width:min(100%,560px);border-radius:18px;object-fit:contain}

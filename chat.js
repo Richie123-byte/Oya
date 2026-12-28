@@ -335,10 +335,8 @@ function showBadges() {
   const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
   const total = Object.values(unread).reduce((a, b) => a + b, 0);
   $("bell").classList.toggle("new", total + missed + asks > 0);
-  const phone = nav.querySelector('[data-t="Calls"]');
-  const count = phone.querySelector(".badge") ?? el("span", "badge", "", phone);
-  count.textContent = label(missed); count.hidden = !missed;
-  mark.textContent = label(total); mark.hidden = !total;
+
+  mark.textContent = label(total + missed); mark.hidden = !(total + missed);
   list.querySelectorAll(".row[data-uid]").forEach(row => {
     const n = unread[row.dataset.uid] || 0, badge = row.querySelector(".badge");
     badge.textContent = label(n); badge.hidden = !n;
@@ -493,4 +491,14 @@ function glyph(name) {
   };
   const alias = {"📞": "phone", "🤝": "deal", "🙋": "people", "💼": "gigs", "🛍️": "cart", "✨": "spark", "💬": "chat"};
   return `<svg viewBox="0 0 24 24"><path d="${paths[alias[name] ?? name] ?? paths.box}"/></svg>`;
+}
+
+function person(av, uid, name, paint) {
+  av.dataset.uid = uid; av.dataset.name = name;
+  if (paint) card(uid).then(c => { if (c.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = c.photo; } });
+}
+function zoom(src) {
+  const box = el("div", "zoom", "", document.body);
+  el("img", "", "", box).src = src;
+  box.onclick = () => box.remove();
 }

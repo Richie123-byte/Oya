@@ -18,6 +18,7 @@ function market(gigs) {
   const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
   const draw = () => {
     list.replaceChildren();
+    if (gigs) { const t = el("div", "ptitle", ""); el("h2", "", "Gigs", t); el("p", "", "Find or offer services", t); }
     const tabs = el("div", "tabs", "");
     for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
     const tiles = el("div", "tiles", "");
@@ -25,6 +26,11 @@ function market(gigs) {
       const tile = el("button", c === cat ? "on" : "", "", tiles);
       el("span", "", "", tile).innerHTML = glyph(c === "All" ? (gigs ? "gigs" : "cart") : c); el("small", "", c, tile);
       tile.onclick = () => { cat = c; draw(); };
+    }
+    if (!gigs && shelf === "All") {
+      const promo = el("div", "promo", "");
+      el("h2", "", "Sell on Oya", promo); el("p", "", "Reach buyers and get enquiries in chat", promo);
+      el("button", "", "Start Selling →", promo).onclick = () => $("sell").hidden = false;
     }
     el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
     const posts = latest.docs.filter(d => {
@@ -205,7 +211,8 @@ function requests() {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
     for (const c of ["Open", "Mine"]) el("button", c === only ? "on" : "", c, tabs).onclick = () => { only = c; draw(); };
-    el("button", "act", "+ Request").onclick = () => openRequest();
+    const t = el("div", "ptitle", ""); el("h2", "", "Requests", t); el("p", "", "Post what you need or find offers", t);
+    el("button", "act wide", "+ Post a Request").onclick = () => openRequest();
     const tools = el("div", "tools", "");
     const pick = (all, options, value, set) => {
       const menu = el("select", "", "", tools);
@@ -219,7 +226,7 @@ function requests() {
     posts.forEach(d => {
       const m = d.data(), box = el("div", "item card gig req", ""), info = el("div", "cardinfo", "", box);
       const who = el("div", "who", "", info);
-      el("span", "av", (m.name || "?")[0].toUpperCase(), who);
+      person(el("span", "av", (m.name || "?")[0].toUpperCase(), who), m.seller, m.name, true);
       el("div", "", `${m.name} · ${ago(m)}`, who);
       if (m.status === "sold") el("span", "tag state-sold", "Fulfilled", info);
       el("div", "title", m.what, info); el("div", "price", "Budget: " + m.price, info);

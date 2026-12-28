@@ -47,6 +47,7 @@ function home(tab = "Home") {
     const add = el("button", "act", "+ Invite a friend");
     add.style.order = -2000000000; add.onclick = invite;
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
+    el("button", "chip", "Calls" + (missed ? ` (${missed})` : ""), bar).onclick = () => home("Calls");
     el("button", "chip", "Groups", bar).onclick = () => home("Groups");
     el("button", "chip", "My QR code", bar).onclick = showQR;
     
@@ -58,6 +59,7 @@ function home(tab = "Home") {
     others.forEach(d => {
       const name = d.data().name, row = el("button", "row", "");
       const av = el("span", "av", name[0].toUpperCase(), row);
+      person(av, d.id, name);
       const info = el("div", "info", "", row);
       el("b", "", name, info);
       const last = el("div", "", "Tap to chat", info), at = el("small", "", "", row);
@@ -219,30 +221,38 @@ async function dash() {
       el("small", "", label, b); b.onclick = run;
     };
     action("M16 19a6 6 0 0 0-12 0M10 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM19 7v6M16 10h6", "Invite", invite);
-    action("M12 5v14M5 12h14", "Add vibe", composer);
+    action("M12 5v14M5 12h14", "Add Vibe", composer);
     action("M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0", "Sell", () => { home("Market"); $("sell").hidden = false; });
-    action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post gig", () => { home("Gigs"); $("sell").hidden = false; });
+    action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post Gig", () => { home("Gigs"); $("sell").hidden = false; });
     action("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5", "Request", () => { home("Requests"); openRequest(); });
-    el("h3", "", "Vibes");
+    const heading = (title, tab) => { const h = el("div", "sect", ""); el("h3", "", title, h); el("button", "", "See all →", h).onclick = () => home(tab); };
+    heading("Vibes", "Vibes");
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
-      const b = el("button", "story", "", stories);
-      el("span", p.vibes.length ? "av ring" : "av", p.id === me && !p.vibes.length ? "+" : p.name, b).textContent = p.id === me && !p.vibes.length ? "+" : p.name[0];
-      el("small", "", p.id === me ? "You" : p.name, b);
-      b.onclick = () => p.vibes.length ? play(p.vibes, 0) : composer();
+      const fresh = p.vibes.length, add = p.id === me && !fresh, b = el("button", "story", "", stories);
+      const av = el("span", add ? "av plus" : "av ring", add ? "+" : p.name[0], b);
+      if (!add) card(p.id).then(c => { if (c.photo?.startsWith("data:image/")) { av.textContent = ""; el("img", "", "", av).src = c.photo; } });
+      el("small", "", p.id === me ? (add ? "Create" : "You") : p.name, b);
+      b.onclick = () => fresh ? play(p.vibes, 0) : composer();
     }
-    el("button", "chip", "All Vibes", stories).onclick = () => home("Vibes");
-    el("h3", "", "Recent chats");
+    heading("Recent Chats", "Chats");
     const recent = people.filter(p => p.name && p.m && (p.m.at?.toMillis() ?? Date.now()) > (cuts[p.id] ?? 0)).sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 3);
     if (!recent.length) el("button", "chip", "Invite a friend to start chatting").onclick = invite;
-    recent.forEach(p => {
-      const row = el("button", "row", "");
-      el("span", "av", p.name[0], row);
-      const info = el("div", "info", "", row);
-      el("b", "", p.name, info);
-      el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.loc ? "📍 Location" : p.m.text, info);
-      row.onclick = () => openChat(p.id, p.name);
-    });
+    else {
+      const group = el("div", "group", "");
+      recent.forEach(p => {
+        const row = el("button", "row", "", group);
+        person(el("span", "av", p.name[0], row), p.id, p.name, true);
+        const info = el("div", "info", "", row);
+        el("b", "", p.name, info);
+        el("div", "", p.m.audio ? "🎤 Voice note" : p.m.photo ? "📷 Photo" : p.m.loc ? "📍 Location" : p.m.text, info);
+        const side = el("div", "side", "", row);
+        el("small", "", time(p.m), side);
+        row.dataset.uid = p.id; el("span", "badge", "", side);
+        row.onclick = () => openChat(p.id, p.name);
+      });
+      showBadges();
+    }
     const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(10))).catch(() => ({docs: []}))).docs.map(d => d.data());
     if (v !== view) return;
     const events = [
@@ -270,7 +280,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 45");
+    el("p", "note", "Oya version 46");
   } catch (e) { fail(e); }
 }
 
@@ -380,6 +390,7 @@ async function profile(uid, name) {
     if (backdrop?.startsWith("data:image/")) el("img", "", "", cover).src = backdrop;
     el("button", "cback", "←", cover).onclick = () => $("friend").hidden = true;
     const face = el("span", "av pav", name[0].toUpperCase(), box);
+    if (c.photo?.startsWith("data:image/")) face.onclick = () => zoom(c.photo);
     if (c.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = c.photo; }
     el("h2", "", name, box);
     el("div", "meta", [c.username && "@" + c.username, user.data()?.verified && "✓ Verified email", c.occupation, c.location].filter(Boolean).join(" · "), box);
@@ -402,7 +413,7 @@ async function profile(uid, name) {
       } catch (e) { fail(e); }
     };
     const remove = () => update({mine: false, request: false, accepted: false, requested: false}, {request: false, accepted: false});
-    if (c.shop) action("🏪 Store", () => { $("friend").hidden = true; storefront(uid); });
+    if (c.shop) action("Store", () => { $("friend").hidden = true; storefront(uid); });
     if (own) { action("My deals", () => { $("friend").hidden = true; home("Deals"); }); action("Edit profile", editProfile, true); action("Share profile", share); }
     else {
       const k = link.data() ?? {};

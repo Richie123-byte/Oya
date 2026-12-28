@@ -172,7 +172,7 @@ $("story").onsubmit = async e => {
 
 $("find").oninput = search;
 const fields = {pabout: "about", pjob: "occupation", ploc: "location", pskills: "skills", plikes: "interests", puser: "username", pshop: "shop", pshopabout: "shopAbout", pshophours: "shopHours"};
-$("prof").onclick = () => profile(auth.currentUser.uid, auth.currentUser.displayName || "Me");
+$("prof").onclick = invite;
 $("pclose").onclick = () => $("profile").hidden = true;
 $("profile").onsubmit = async e => {
   e.preventDefault();
@@ -355,11 +355,13 @@ const ICONS = {
   bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4",
   back: "M19 12H5M11 6l-6 6 6 6", more: "M12 5h.01M12 12h.01M12 19h.01",
   prof: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21a8 8 0 0 1 16 0", callbtn: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
-  vidbtn: "M3 6h12v12H3ZM15 10l6-3v10l-6-3", cam: "M4 7h4l2-3h4l2 3h4v13H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
+  vidbtn: "M3 6h12v12H3ZM15 10l6-3v10l-6-3", cam: "M12 5v14M5 12h14",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", send: "M4 12 20 4l-6 16-3-7Z", stop: "M7 7h10v10H7Z"
 };
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${ICONS[k]}"/></svg>`;
 for (const id of ["back", "more", "bell", "prof", "callbtn", "vidbtn", "cam"]) $(id).innerHTML = svg(id);
+$("prof").innerHTML = `<svg viewBox="0 0 24 24"><path d="M16 19a6 6 0 0 0-12 0M10 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM19 7v6M16 10h6"/></svg>`;
+$("emo").innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>`;
 setGo("mic");
 
 const logRef = (uid, id) => doc(db, "users", uid, "history", id);
@@ -596,6 +598,13 @@ $("send").onsubmit = e => {
   send({text});
   $("text").value = ""; setGo("mic");
 };
-[...nav.children].forEach(b => b.onclick = () => home(b.dataset.t));
+[...nav.children].forEach(b => b.onclick = () => b.dataset.t === "Profile" ? profile(auth.currentUser.uid, auth.currentUser.displayName || "Me") : home(b.dataset.t));
 $("back").onclick = () => home("Chats");
 $("out").onclick = async () => { await Promise.race([beat(false), new Promise(r => setTimeout(r, 1500))]); signOut(auth); };
+
+document.addEventListener("click", e => {
+  const av = e.target.closest?.(".av[data-uid]");
+  if (!av) return;
+  e.stopPropagation(); e.preventDefault();
+  profile(av.dataset.uid, av.dataset.name);
+}, true);
