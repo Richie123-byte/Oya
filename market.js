@@ -20,11 +20,10 @@ function market(gigs) {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
     for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
-    if (!gigs) el("button", "", "Requests", tabs).onclick = () => home("Requests");
     const tiles = el("div", "tiles", "");
     for (const c of ["All", ...cats]) {
       const tile = el("button", c === cat ? "on" : "", "", tiles);
-      el("span", "", icons[c] ?? (gigs ? "💼" : "🛒"), tile); el("small", "", c, tile);
+      el("span", "", "", tile).innerHTML = glyph(c === "All" ? (gigs ? "gigs" : "cart") : c); el("small", "", c, tile);
       tile.onclick = () => { cat = c; draw(); };
     }
     el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
@@ -48,14 +47,14 @@ function market(gigs) {
     posts.forEach(d => {
       const m = d.data(), box = el("div", gigs ? "item card gig" : "item card", "");
       if (!gigs) {
-        const media = el("div", "media", icons[m.cat] ?? "📦", box);
+        const media = el("div", "media", "", box); media.innerHTML = glyph(m.cat);
         if (m.photo?.startsWith("data:image/")) { media.textContent = ""; el("img", "", "", media).src = m.photo; }
       }
       const info = el("div", "cardinfo", "", box);
       if (featured(d)) el("span", "tag", "Featured", info);
       if (m.status && m.status !== "available") el("span", "tag state-" + m.status, statusName(m.status, gigs), info);
       el("div", "title", m.what, info); el("div", "price", m.price, info);
-      el("div", "meta", `📍 ${m.where}`, info); el("div", "meta", `${m.name} · ${ago(m)}`, info);
+      el("div", "meta", m.where, info); el("div", "meta", `${m.name} · ${ago(m)}`, info);
       if (gigs) el("span", "pill", m.cat ?? "Other", info);
       el("button", "heart", saved.has(d.id) ? "♥" : "♡", box).onclick = e => {
         e.stopPropagation();
@@ -110,7 +109,7 @@ function amount(d) {
   return found ? found[1] * ({k: 1e3, m: 1e6}[found[2]?.toLowerCase()] ?? 1) : 0;
 }
 
-function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", icon, box); el("p", "", text, box); }
+function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", "", box).innerHTML = glyph(icon); el("p", "", text, box); }
 
 function detail(d) {
   if (d.data().kind === "request") return requestDetail(d);
@@ -206,7 +205,6 @@ function requests() {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
     for (const c of ["Open", "Mine"]) el("button", c === only ? "on" : "", c, tabs).onclick = () => { only = c; draw(); };
-    el("button", "", "Shop", tabs).onclick = () => home("Market");
     el("button", "act", "+ Request").onclick = () => openRequest();
     const tools = el("div", "tools", "");
     const pick = (all, options, value, set) => {
@@ -219,10 +217,14 @@ function requests() {
     const posts = latest.docs.filter(d => { const m = d.data(); return m.kind === "request" && !blocked.has(m.seller) && (!cat || m.cat === cat) && (!region || m.state === region) && (only === "Mine" ? m.seller === auth.currentUser.uid : m.status !== "sold"); });
     if (!posts.length) empty("🙋", only === "Mine" ? "You haven't posted a request." : "No open requests yet. Ask for what you need.");
     posts.forEach(d => {
-      const m = d.data(), box = el("div", "item card gig", ""), info = el("div", "cardinfo", "", box);
+      const m = d.data(), box = el("div", "item card gig req", ""), info = el("div", "cardinfo", "", box);
+      const who = el("div", "who", "", info);
+      el("span", "av", (m.name || "?")[0].toUpperCase(), who);
+      el("div", "", `${m.name} · ${ago(m)}`, who);
       if (m.status === "sold") el("span", "tag state-sold", "Fulfilled", info);
       el("div", "title", m.what, info); el("div", "price", "Budget: " + m.price, info);
-      el("div", "meta", `📍 ${m.where} · ${m.name} · ${ago(m)}`, info); el("span", "pill", m.cat, info);
+      el("div", "meta", m.where, info); el("span", "pill", m.cat, info);
+      el("span", "cta", m.seller === auth.currentUser.uid ? "View offers →" : "Send offer →", info);
       box.onclick = () => detail(d);
     });
     search();

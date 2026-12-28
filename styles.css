@@ -340,3 +340,79 @@ main.shop .card .media img{height:100%;max-height:none}
 [hidden]{display:none!important}
 
 .grecaptcha-badge{visibility:hidden}
+
+/* Oya design system */
+html[data-theme]{--bg:#f4f6fd;--card:#fff;--soft:#e9eefc;--line:#e1e7f7;--text:#0a1233;--muted:#66718f;--blue:#2f6bff;--grad:linear-gradient(135deg,#2f6bff,#1746c9)}
+html[data-theme=dark]{--bg:#050a1e;--card:#0c1533;--soft:#14204a;--line:#1b2a57;--text:#eef2ff;--muted:#8d9bc4}
+html[data-theme] body,html[data-theme] .sheet,html[data-theme] #friend,html[data-theme] #sell{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+html[data-theme] header{background:var(--bg);border-bottom:1px solid var(--line);color:var(--text);min-height:60px}
+html[data-theme] header b{color:var(--text);font-size:21px;font-weight:800}
+html[data-theme] header button{color:var(--text)}
+html[data-theme] header .logo path{fill:#fff}
+html[data-theme] h2{letter-spacing:-.4px;font-weight:800}
+html[data-theme] main>h3{font-size:17px;font-weight:800;margin:20px 16px 10px}
+html[data-theme] main:not(.chat),html[data-theme] main.shop,html[data-theme] main.store{background:var(--bg)}
+html[data-theme] nav{background:var(--card);border-top:1px solid var(--line);padding-inline:4px}
+html[data-theme] nav button{color:var(--muted);font-size:10.5px;font-weight:700}
+html[data-theme] nav i{margin:0 auto 2px;width:44px;border-radius:12px;padding:4px 0}
+html[data-theme] nav .on{color:var(--text)}
+html[data-theme] nav .on i{background:var(--grad);color:#fff;box-shadow:0 4px 14px #2f6bff66}
+html[data-theme] nav .badge,html[data-theme] .badge{background:var(--blue);color:#fff;box-shadow:0 0 0 2px var(--card)}
+html[data-theme] input,html[data-theme] textarea,html[data-theme] select,html[data-theme] #find{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px}
+html[data-theme] input:focus,html[data-theme] textarea:focus{outline:2px solid var(--blue);outline-offset:0}
+html[data-theme] form button:not([type=button]),html[data-theme] #detail .primary,html[data-theme] .act{background:var(--grad);border:0;color:#fff;font-weight:700;border-radius:14px}
+html[data-theme] .sheet button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:14px;font-weight:600}
+html[data-theme] .sheet button.primary,html[data-theme] .sheet form button:not([type=button]),html[data-theme] .sheet .pbtns button.main,html[data-theme] form.sheet>button:not([type=button]){background:var(--grad);border:0;color:#fff}
+html[data-theme] .row{background:var(--card);color:var(--text);margin:0 12px 8px;border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+html[data-theme] .info b{color:var(--text);font-weight:700}
+html[data-theme] .info div,html[data-theme] .note,html[data-theme] .meta,html[data-theme] .row small{color:var(--muted);opacity:1}
+html[data-theme] .chip,html[data-theme] .heart,html[data-theme] .rate{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px}
+html[data-theme] .chip.on{background:var(--grad);border-color:transparent;color:#fff}
+html[data-theme] .tabs{background:var(--bg);border-bottom:1px solid var(--line)}
+html[data-theme] .tabs button{color:var(--muted);background:none;border-radius:0;border:0;border-bottom:3px solid transparent}
+html[data-theme] .tabs .on{color:var(--blue);border-color:var(--blue)}
+html[data-theme] .tabs.seg{display:flex;gap:8px;padding:10px 12px;border:0;flex:none}
+html[data-theme] .tabs.seg button{background:var(--card);border-radius:12px;border:0;font-weight:700}
+html[data-theme] .tabs.seg .on{background:var(--grad);color:#fff}
+.ni{width:42px;height:42px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;flex:none}
+html[data-theme] .hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#0a1a52,#1746c9 70%,#2f6bff);border:1px solid #2f6bff66;border-radius:20px;padding:18px}
+html[data-theme] .hero::after{content:"";position:absolute;right:-60px;top:-30px;width:190px;height:190px;border-radius:50%;border:26px solid #ffffff14}
+html[data-theme] .hero h2{font-size:23px;overflow-wrap:anywhere}
+html[data-theme] .hero p{font-size:13px;opacity:.85;margin-top:4px}
+html[data-theme] .needcard{background:linear-gradient(120deg,#0c1d55,#16338f);border:1px solid #2f6bff55;border-radius:18px;font-size:14px}
+html[data-theme] .actions span{background:var(--card);border:1px solid var(--line);color:var(--blue);border-radius:16px;width:54px;height:54px}
+html[data-theme] .actions small{font-weight:600;font-size:11px}
+html[data-theme] .av.ring{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+html[data-theme] .av.ring.seen{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--line)}
+html[data-theme] .event,html[data-theme] .item,html[data-theme] .item.card,html[data-theme] .mini,html[data-theme] .about,html[data-theme] .stats div,html[data-theme] .todo{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:18px;box-shadow:0 6px 18px #0000001f}
+html[data-theme] .event>span{width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--blue);display:grid;place-items:center;flex:none}
+html[data-theme] main.chat{background-color:var(--bg)}
+html[data-theme] .msg:not(.me){background:var(--soft);color:var(--text);border:1px solid var(--line);box-shadow:none}
+html[data-theme] .msg.me{background:var(--grad);box-shadow:0 4px 14px #2f6bff40}
+html[data-theme] .day{background:var(--card);color:var(--muted);border:1px solid var(--line)}
+html[data-theme] #send{background:var(--bg);border-top:1px solid var(--line)}
+html[data-theme] #send button{background:var(--grad);border:0;color:#fff}
+html[data-theme] #send #emo{background:none;color:var(--text)}
+html[data-theme] .tiles{background:var(--bg);border-radius:0}
+html[data-theme] .tiles span{width:54px;height:54px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--text)}
+html[data-theme] .tiles .on span{background:var(--grad);border-color:transparent;color:#fff;box-shadow:none}
+html[data-theme] .card .media{background:radial-gradient(circle at 50% 30%,var(--soft),var(--card));color:var(--muted)}
+html[data-theme] .card .media svg,html[data-theme] .empty svg{width:40px;height:40px;stroke-width:1.4}
+html[data-theme] .card .price{color:var(--text);font-weight:800}
+html[data-theme] .card.gig{border-left:1px solid var(--line)}
+html[data-theme] .card.gig .price,html[data-theme=dark] .card.gig .price{color:#ffc531}
+html[data-theme=light] .card.gig .price{color:#9a6b00}
+.req .who{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;margin-bottom:8px}
+.req .who .av{width:34px;height:34px;font-size:14px}
+html[data-theme] .pill{background:var(--soft);color:var(--blue)}
+.cta{display:block;width:max-content;margin:10px 0 0 auto;background:var(--grad);color:#fff;font-weight:700;font-size:13px;padding:8px 16px;border-radius:12px}
+html[data-theme] .empty{color:var(--muted)}
+html[data-theme] .empty>span{display:grid;place-items:center;width:84px;height:84px;margin:auto;border-radius:26px;background:var(--card);border:1px solid var(--line);color:var(--blue)}
+html[data-theme] .av.pav{border-color:var(--bg);box-shadow:0 0 0 2px var(--blue)}
+html[data-theme] .sheet .pbtns button{border-radius:20px}
+html[data-theme] #friend .tabs button{border-radius:0;background:none;border:0;border-bottom:3px solid transparent}
+html[data-theme] #friend .tabs .on{border-color:var(--blue)}
+html[data-theme] #auth input{padding:15px 16px}
+html[data-theme] #auth{gap:12px;background:radial-gradient(circle at 50% 0,#2f6bff33,transparent 60%)}
+html[data-theme] .skel{background:var(--soft)}
+html[data-theme] main.store>.tools{padding:10px 12px}

@@ -345,8 +345,8 @@ $("privacy").onsubmit = async e => {
   } catch (x) { fail(x); }
 };
 
-let savedTheme = "light";
-try { savedTheme = localStorage.getItem("theme") || "light"; } catch (e) {}
+let savedTheme = "dark";
+try { savedTheme = localStorage.getItem("theme2") || "dark"; } catch (e) {}
 setTheme(savedTheme);
 $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
@@ -524,7 +524,19 @@ $("mno").onclick = () => $("msgmenu").hidden = true;
 $("go2").onclick = () => { $("welcome").hidden = true; try { localStorage.setItem("welcomed", "1"); } catch (e) {} };
 
 $("bell").onclick = async () => {
-  screen("Activity", false);
+  screen("Notifications", false);
+  const tabs = el("div", "tabs seg", "");
+  for (const t of ["All", "Messages", "Activity"]) el("button", t === "All" ? "on" : "", t, tabs).onclick = e => {
+    [...tabs.children].forEach(x => x.className = x === e.target ? "on" : "");
+    list.querySelectorAll(".row").forEach(r => r.hidden = t !== "All" && r.dataset.kind !== t);
+  };
+  const notify = (kind, icon, text, run) => {
+    const row = el("button", "row", "");
+    row.dataset.kind = kind;
+    el("span", "ni", "", row).innerHTML = glyph(icon);
+    el("div", "cardinfo", text, row);
+    row.onclick = run;
+  };
   const v = view, me = auth.currentUser.uid;
   try {
     const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(30)))).docs
@@ -532,20 +544,20 @@ $("bell").onclick = async () => {
     const chats = await Promise.all(Object.entries(unread).filter(([, n]) => n)
       .map(async ([key, n]) => { const id = key.replace("biz:", ""); return {id, n, biz: key !== id, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"}; }));
     if (v !== view) return;
-    chats.forEach(c => el("button", "row", `${c.biz ? "💼" : "💬"} ${c.n} new from ${c.name}`).onclick = () => openChat(c.id, c.name, c.biz));
-    calls.forEach(m => el("button", "row", `📞 Missed call from ${m.name} · ${time(m)}`).onclick = () => home("Calls"));
+    chats.forEach(c => notify("Messages", c.biz ? "gigs" : "chat", `${c.n} new ${c.biz ? "business " : ""}message(s) from ${c.name}`, () => openChat(c.id, c.name, c.biz)));
+    calls.forEach(m => notify("Activity", "phone", `Missed call from ${m.name} · ${time(m)}`, () => home("Calls")));
     const waiting = (await getDocs(contactsOf(me))).docs.filter(d => d.data().request && !d.data().mine);
     for (const d of waiting) {
       const who = (await getDoc(doc(db, "users", d.id))).data()?.name;
       if (v !== view) return;
-      if (who) el("button", "row", `🤝 ${who} wants to connect`).onclick = () => profile(d.id, who);
+      if (who) notify("Activity", "people", `${who} wants to connect`, () => profile(d.id, who));
     }
     const todo = (await myDeals()).filter(needsMe);
     const asks2 = (await getDocs(query(collection(db, "listings"), where("seller", "==", me), limit(30)))).docs.filter(d => d.data().kind === "request" && d.data().status !== "sold");
     const offered = await Promise.all(asks2.map(async d => ({d, n: (await getDocs(collection(d.ref, "offers"))).size})));
     if (v !== view) return;
-    todo.forEach(d => el("button", "row", `🤝 Deal needs you: ${d.data().title}`).onclick = () => dealView(d));
-    offered.filter(x => x.n).forEach(x => el("button", "row", `🙋 ${x.n} offer(s) on “${x.d.data().what}”`).onclick = () => detail(x.d));
+    todo.forEach(d => notify("Activity", "deal", `Deal needs you: ${d.data().title}`, () => dealView(d)));
+    offered.filter(x => x.n).forEach(x => notify("Activity", "box", `${x.n} offer(s) on “${x.d.data().what}”`, () => detail(x.d)));
     if (!chats.length && !calls.length && !waiting.length && !todo.length && !offered.some(x => x.n)) el("p", "note", "You're all caught up.");
   } catch (e) { fail(e); }
 };

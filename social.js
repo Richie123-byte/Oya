@@ -47,11 +47,11 @@ function home(tab = "Home") {
     const add = el("button", "act", "+ Invite a friend");
     add.style.order = -2000000000; add.onclick = invite;
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
-    el("button", "chip", "👥 Groups", bar).onclick = () => home("Groups");
-    el("button", "chip", "▦ My QR code", bar).onclick = showQR;
+    el("button", "chip", "Groups", bar).onclick = () => home("Groups");
+    el("button", "chip", "My QR code", bar).onclick = showQR;
     
     const business = tab === "Business", waiting = Object.entries(unread).reduce((n, [k, v]) => n + (k.startsWith("biz:") ? v : 0), 0);
-    el("button", "chip", business ? "← All chats" : "💼 Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
+    el("button", "chip", business ? "← All chats" : "Business" + (waiting ? ` (${waiting})` : ""), bar).onclick = () => home(business ? "Chats" : "Business");
     add.hidden = business;
     if (business) el("p", "note", "Buyer, seller and gig messages live here.");
     if (!others.length) el("p", "note", "Send a friend your invite link. You will appear in each other's chats.");
@@ -210,7 +210,8 @@ async function dash() {
     const hero = el("div", "hero", "");
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
-    el("button", "needcard", "🙋 Need something? Post a request and get offers →").onclick = () => { home("Requests"); openRequest(); };
+    el("p", "", "Connect · Trade · Grow", hero);
+    el("button", "needcard", "Need something? Post a request and get offers →").onclick = () => { home("Requests"); openRequest(); };
     const actions = el("div", "actions", "");
     const action = (icon, label, run) => {
       const b = el("button", "", "", actions);
@@ -222,6 +223,7 @@ async function dash() {
     action("M5 8h14l-1 12H6ZM9 8a3 3 0 0 1 6 0", "Sell", () => { home("Market"); $("sell").hidden = false; });
     action("M4 8h16v11H4ZM9 8V5h6v3M4 13h16", "Post gig", () => { home("Gigs"); $("sell").hidden = false; });
     action("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5", "Request", () => { home("Requests"); openRequest(); });
+    el("h3", "", "Vibes");
     const stories = el("div", "stories", "");
     for (const p of people.filter(p => p.name && (p.id === me || p.vibes.length))) {
       const b = el("button", "story", "", stories);
@@ -246,13 +248,13 @@ async function dash() {
     const events = [
       ...calls.filter(m => !m.out && !m.answered).map(m => ({icon: "📞", text: `Missed call from ${m.name}`, m, run: () => home("Calls")})),
       ...people.filter(p => p.id !== me && p.vibes.length).map(p => ({icon: "✨", text: `${p.name} shared a vibe`, m: p.vibes.at(-1).d.data(), run: () => play(p.vibes, 0)})),
-      ...posts.filter(d => d.data().seller !== me).slice(0, 3).map(d => ({icon: d.data().kind === "gig" ? "💼" : "🛍️", text: `${d.data().name} posted ${d.data().what}`, m: d.data(), run: () => detail(d)}))
+      ...posts.filter(d => d.data().seller !== me && d.data().kind !== "request").slice(0, 3).map(d => ({icon: d.data().kind === "gig" ? "💼" : "🛍️", text: `${d.data().name} posted ${d.data().what}`, m: d.data(), run: () => detail(d)}))
     ].sort((a, b) => (b.m.at?.toMillis() ?? 0) - (a.m.at?.toMillis() ?? 0)).slice(0, 5);
     el("h3", "", "Activity");
     if (!events.length) el("p", "note", "Quiet for now. Invite friends to see what they share.");
     events.forEach(x => {
       const row = el("button", "event", "");
-      el("span", "", x.icon, row);
+      el("span", "", "", row).innerHTML = glyph(x.icon);
       const info = el("div", "cardinfo", "", row);
       el("div", "", x.text, info); el("div", "meta", ago(x.m), info);
       row.onclick = x.run;
@@ -268,7 +270,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 44");
+    el("p", "note", "Oya version 45");
   } catch (e) { fail(e); }
 }
 

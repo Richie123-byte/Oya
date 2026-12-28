@@ -320,7 +320,7 @@ async function wipe(q) { for (const d of (await getDocs(q)).docs) await deleteDo
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $("theme").textContent = theme === "dark" ? "Use white theme" : "Use dark theme";
-  try { localStorage.setItem("theme", theme); } catch (e) {}
+  try { localStorage.setItem("theme2", theme); } catch (e) {}
 }
 
 function setGo(k) { $("go").innerHTML = svg(k); }
@@ -479,4 +479,18 @@ function hideMessage(id, bubble) {
   catch (e) { return alert("This phone could not save that."); }
   players[id]?.pause();
   bubble.remove();
+}
+
+function glyph(name) {
+  const paths = {
+    cart: "M3 4h2l2.4 11h10.2l2-8H6.2M9 20h.01M17 20h.01", gigs: "M4 8h16v11H4ZM9 8V5h6v3M4 13h16", Fashion: "M12 7a2 2 0 1 0-2-2M12 7v2l9 7H3l9-7",
+    "Phones & tech": "M8 3h8v18H8ZM11 18h2", Home: "M4 11 12 4l8 7v9H4ZM10 20v-5h4v5", Food: "M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-3 2-4 6-3 10h3",
+    Services: "M14 6a4 4 0 0 0 4 6l-8 8-4-4 8-8", Delivery: "M3 6h11v10H3ZM14 10h4l3 3v3h-7M7 19h.01M17 19h.01", Cleaning: "M12 3v7M8 10h8l2 11H6Z",
+    Tech: "M4 5h16v11H4ZM2 20h20", Tutoring: "M2 9l10-5 10 5-10 5ZM6 11v5c3 3 9 3 12 0v-5", Events: "M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5",
+    phone: "M5 4h4l2 5-2.5 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+    chat: "M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.600A8 8 0 1 1 21 12Z", people: "M16 19a6 6 0 0 0-12 0M10 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM19 7v6M16 10h6",
+    spark: "M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3Z", deal: "M5 12l4 4 10-10", box: "M4 8l8-4 8 4v8l-8 4-8-4ZM4 8l8 4 8-4M12 12v8"
+  };
+  const alias = {"📞": "phone", "🤝": "deal", "🙋": "people", "💼": "gigs", "🛍️": "cart", "✨": "spark", "💬": "chat"};
+  return `<svg viewBox="0 0 24 24"><path d="${paths[alias[name] ?? name] ?? paths.box}"/></svg>`;
 }
