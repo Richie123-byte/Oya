@@ -25,7 +25,7 @@ async function invite() {
 
 function home(tab = "Home") {
   screen("Oya", false);
-  [...nav.children].forEach(b => b.className = b.dataset.t === tab ? "on" : "");
+  [...nav.children].forEach(b => b.className = b.dataset.t === (tab === "Requests" ? "Gigs" : tab) ? "on" : "");
   if (tab !== "Vibes") for (let i = 0; i < 4; i++) el("div", "skel", "");
   if (tab === "Market" || tab === "Gigs") return market(tab === "Gigs");
   if (tab === "Vibes") return statuses();
@@ -213,7 +213,9 @@ async function dash() {
     el("small", "", hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening", hero);
     el("h2", "", auth.currentUser.displayName || "Welcome", hero);
     el("p", "", "Connect · Trade · Grow", hero);
+    const fresh = freshRequests(posts);
     el("button", "needcard", "Need something? Post a request and get offers →").onclick = () => { home("Requests"); openRequest(); };
+    if (fresh) el("button", "newreq", `${fresh} new request${fresh > 1 ? "s" : ""} from others →`).onclick = () => home("Requests");
     const actions = el("div", "actions", "");
     const action = (icon, label, run) => {
       const b = el("button", "", "", actions);
@@ -280,7 +282,7 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 46");
+    el("p", "note", "Oya version 47");
   } catch (e) { fail(e); }
 }
 

@@ -7,7 +7,7 @@ function market(gigs) {
   $("sell").dataset.kind = gigs ? "gig" : "item";
   $("what").placeholder = gigs ? "What job do you need done?" : "What are you selling?";
   $("price").placeholder = (gigs ? "Pay" : "Price") + ", e.g. ₦5,000";
-  $("photo").hidden = gigs;
+  $("photo").hidden = $("phint").hidden = $("thumbs").hidden = gigs;
   $("desc").placeholder = gigs ? "Description: what needs doing, when, and where" : "Description: condition, size, details";
   $("sellclose").onclick = () => { $("sell").reset(); delete $("sell").dataset.edit; $("sell").querySelector("button").textContent = "Post"; $("sell").hidden = true; };
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
@@ -21,6 +21,11 @@ function market(gigs) {
     if (gigs) { const t = el("div", "ptitle", ""); el("h2", "", "Gigs", t); el("p", "", "Find or offer services", t); }
     const tabs = el("div", "tabs", "");
     for (const c of ["All", "Saved", "Mine"]) el("button", c === shelf ? "on" : "", c === "All" ? "Browse" : c, tabs).onclick = () => { shelf = c; draw(); };
+    if (gigs) {
+      const n = freshRequests(latest.docs);
+      el("button", "", "Requests", tabs).onclick = () => home("Requests");
+      if (n) el("span", "new", String(n), tabs.lastChild);
+    }
     const tiles = el("div", "tiles", "");
     for (const c of ["All", ...cats]) {
       const tile = el("button", c === cat ? "on" : "", "", tiles);
@@ -204,12 +209,14 @@ function openRequest(d) {
 }
 
 function requests() {
+  markRead("requests", Date.now());
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = "Search requests or city";
   list.className = "store";
   let only = "Open", latest, cat = "", region = "";
   const draw = () => {
     list.replaceChildren();
     const tabs = el("div", "tabs", "");
+    el("button", "", "‹ Gigs", tabs).onclick = () => home("Gigs");
     for (const c of ["Open", "Mine"]) el("button", c === only ? "on" : "", c, tabs).onclick = () => { only = c; draw(); };
     const t = el("div", "ptitle", ""); el("h2", "", "Requests", t); el("p", "", "Post what you need or find offers", t);
     el("button", "act wide", "+ Post a Request").onclick = () => openRequest();
@@ -399,4 +406,9 @@ function dealView(d) {
   button("Message", () => markBusiness(other).then(() => openChat(other, buying ? x.sellerName : x.buyerName, true)).catch(fail));
   button("Share receipt", () => (navigator.share ? navigator.share({text: receipt}) : navigator.clipboard.writeText(receipt).then(() => alert("Receipt copied."))).catch(() => {}));
   button("Back", () => box.hidden = true);
+}
+
+function freshRequests(docs) {
+  const since = lastRead("requests"), me = auth.currentUser.uid;
+  return docs.filter(d => { const m = d.data(); return m.kind === "request" && m.seller !== me && !blocked.has(m.seller) && (m.at?.toMillis() ?? 0) > since; }).length;
 }

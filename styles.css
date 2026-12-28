@@ -491,3 +491,8 @@ html[data-theme] #friend .tabs button{font-size:13.5px;padding:10px}
 .av.pav{cursor:pointer}
 .zoom{position:fixed;inset:0;z-index:30;background:#000e;display:grid;place-items:center;padding:16px}
 .zoom img{max-width:100%;max-height:90vh;width:min(100%,560px);border-radius:18px;object-fit:contain}
+
+#thumbs{display:flex;gap:8px;flex:none;flex-wrap:wrap}
+#thumbs img{width:72px;height:72px;object-fit:cover;border-radius:12px;cursor:pointer}
+.new{display:inline-block;min-width:18px;margin-left:5px;padding:1px 5px;border-radius:9px;background:#1f6bff;color:#fff;font-size:11px}
+.newreq{margin:-4px 14px 10px;background:none;border:0;text-align:right;color:var(--blue);font-weight:700;font-size:13px;flex:none}

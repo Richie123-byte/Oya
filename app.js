@@ -120,7 +120,7 @@ const statusName = (status, gig) => ({available: gig ? "Open" : "Available", res
 $("sell").onsubmit = async e => {
   e.preventDefault();
   const form = $("sell"), button = e.submitter, kind = form.dataset.kind, id = form.dataset.edit;
-  const files = kind === "item" ? [...$("photo").files].slice(0, 4) : [];
+  const files = kind === "item" ? [...picked] : [];
   button.disabled = true; button.textContent = "Publishing…";
   try {
     if (!await emailOk()) { button.disabled = false; button.textContent = "Post"; return; }
@@ -608,3 +608,20 @@ document.addEventListener("click", e => {
   e.stopPropagation(); e.preventDefault();
   profile(av.dataset.uid, av.dataset.name);
 }, true);
+
+let picked = [];
+function showPicked() {
+  $("thumbs").replaceChildren();
+  picked.forEach((file, i) => {
+    const img = el("img", "", "", $("thumbs"));
+    img.src = URL.createObjectURL(file); img.alt = "Photo " + (i + 1);
+    img.onload = () => URL.revokeObjectURL(img.src);
+    img.onclick = () => { picked.splice(i, 1); showPicked(); };
+  });
+}
+$("photo").onchange = () => {
+  const chosen = [...picked, ...$("photo").files];
+  if (chosen.length > 4) alert("Only the first 4 photos are kept.");
+  picked = chosen.slice(0, 4); $("photo").value = ""; showPicked();
+};
+$("sell").addEventListener("reset", () => { picked = []; showPicked(); });
