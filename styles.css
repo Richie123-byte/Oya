@@ -496,3 +496,14 @@ html[data-theme] #friend .tabs button{font-size:13.5px;padding:10px}
 #thumbs img{width:72px;height:72px;object-fit:cover;border-radius:12px;cursor:pointer}
 .new{display:inline-block;min-width:18px;margin-left:5px;padding:1px 5px;border-radius:9px;background:#1f6bff;color:#fff;font-size:11px}
 .newreq{margin:-4px 14px 10px;background:none;border:0;text-align:right;color:var(--blue);font-weight:700;font-size:13px;flex:none}
+
+#report,#comments{z-index:8;top:0;max-height:none;border:0;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 30px}
+#clist{display:flex;flex-direction:column;gap:8px}
+#vsocial{position:relative;z-index:1;display:flex;justify-content:center;gap:6px;margin:auto 8px 0}
+#viewer #vsocial button{background:#0008;border-radius:20px;padding:8px 11px;font-size:18px}
+#viewer #vsocial button:last-child{font-size:14px;font-weight:600}
+#viewer #vsocial button.on{background:#1f6bff}
+#viewer #vsocial~#vremove{margin-top:0}
+#detail .gallery img,#detail>img{object-fit:contain;background:#000;height:56vh;max-height:56vh;cursor:zoom-in}
+.zoom{display:flex;overflow:auto;z-index:40}
+.zoom img{margin:auto;touch-action:pinch-zoom}

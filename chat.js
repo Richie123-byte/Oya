@@ -85,8 +85,8 @@ function openChat(uid, name, biz) {
     if (!msgs) return;
     list.replaceChildren();
     if (secure !== undefined) {
-      const note = el("button", "day", secure ? "🔒 New messages are end-to-end encrypted" : stored ? "🔓 Not encrypted" : "🔓 Not encrypted · tap to turn on");
-      if (!stored) note.onclick = () => setupKeys(me, true);
+      const note = el("button", "day", secure ? "🔒 New messages are end-to-end encrypted" : stored ? "🔓 Not encrypted on this phone · unlock in Profile" : "🔓 Not encrypted · set up in Profile");
+      if (!secure) note.onclick = () => setupKeys(me, true);
     }
     if (msgs.length >= count) el("button", "chip", "Load earlier messages").onclick = () => { count += 50; older = true; listen(); };
     let day = "";
@@ -174,10 +174,6 @@ function send(data, id = chatId) {
   return (async () => {
     const sealed = id.startsWith("g:") ? null : await seal(id, body);
     if (!id.startsWith("g:")) {
-      if (!sealed && stored && !plainOk.has(id)) {
-        if (!confirm("This message will NOT be encrypted. Send it anyway?")) return;
-        plainOk.add(id);
-      }
       const peer = id.split("_").find(u => u !== auth.currentUser.uid);
       if (!id.endsWith("_biz")) accept(peer);
     }
@@ -223,7 +219,7 @@ async function setupKeys(uid, asked) {
   try {
     stored = (await getDoc(keyRef(uid))).data();
     const saved = await vault("readonly", store => store.get(uid)).catch(() => null);
-    if (saved && saved.x === stored?.x) myKey = saved.key; else if (stored || asked) askPassword();
+    if (saved && saved.x === stored?.x) myKey = saved.key; else if (asked) askPassword();
     return "";
   } catch (e) { return e.code || e.message; }
 }
@@ -300,14 +296,10 @@ async function record() {
   setGo("stop"); $("text").placeholder = "Recording… tap stop to send";
 }
 
-async function report(about, item) {
-  const reason = prompt("Why are you reporting this?")?.trim();
-  if (!reason) return;
-  try {
-    await addDoc(collection(db, "reports"), {from: auth.currentUser.uid, about, item, reason: reason.slice(0, 500), at: serverTimestamp()});
-    $("menu").hidden = true;
-    alert("Report sent.");
-  } catch (e) { fail(e); }
+let reporting;
+function report(about, item, after) {
+  reporting = {about, item, after};
+  $("report").reset(); $("menu").hidden = true; $("report").hidden = false;
 }
 
 async function saveCard(data) {
@@ -451,19 +443,19 @@ function askClear(chats, after) {
   $("wtitle").textContent = chats.length > 1 ? `Delete all ${chats.length} chats?` : "Delete this chat?";
   const run = async everyone => {
     $("wipe").hidden = true;
-    if (!confirm(everyone ? "Remove your sent messages for everyone too? This cannot be undone." : "Delete from your view? This cannot be undone.")) return;
+    if (!confirm(everyone === "both" ? "Permanently delete BOTH people's messages? This cannot be undone." : everyone ? "Remove your sent messages for everyone too? This cannot be undone." : "Delete from your view? This cannot be undone.")) return;
     const me = auth.currentUser.uid;
     try {
       for (const {uid, biz} of chats) {
         const chat = idWith(uid) + (biz ? "_biz" : "");
-        if (everyone) await wipe(query(messages(chat), where("from", "==", me)));
+        if (everyone) await wipe(everyone === "both" ? messages(chat) : query(messages(chat), where("from", "==", me)));
         await setDoc(doc(db, "users", me, "contacts", uid), {[biz ? "clearedBiz" : "cleared"]: serverTimestamp()}, {merge: true});
         markRead(chat, Date.now());
       }
       after();
     } catch (e) { fail(e); }
   };
-  $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
+  $("wboth").onclick = () => run("both"); $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
   $("wipe").hidden = false;
 }
 

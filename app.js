@@ -495,7 +495,7 @@ $("reqform").onsubmit = async e => {
   button.disabled = false;
 };
 
-const statusText = {proposed: "Waiting for seller", accepted: "Accepted", sent: "Sent or ready", completed: "Completed", cancelled: "Cancelled", disputed: "Complaint open"};
+const statusText = {proposed: "Waiting for seller", accepted: "Accepted", sent: "Sent or ready", completed: "Completed", cancelled: "Cancelled", disputed: "Under review"};
 let draft = null;
 $("dclose").onclick = () => $("dealform").hidden = true;
 $("dealform").onsubmit = async e => {
@@ -576,8 +576,9 @@ $("admin").onclick = async () => {
     reports.forEach(d => {
       const r = d.data(), box = el("div", "item", "");
       el("b", "", "Report: " + r.reason, box);
-      el("div", "", "About user " + r.about, box);
-      if (r.item) act("Remove post", box, () => removeListing(doc(db, "listings", r.item)));
+      const who = el("div", "", "About: …", box);
+      nameOf(r.about).then(n => who.textContent = "About: " + (n ?? r.about)).catch(() => {});
+      if (r.item && !r.item.startsWith("deal:")) act("Remove post", box, () => removeListing(doc(db, "listings", r.item)));
       act("Dismiss", box, () => deleteDoc(d.ref));
     });
     posts.forEach(d => {
@@ -625,3 +626,25 @@ $("photo").onchange = () => {
   picked = chosen.slice(0, 4); $("photo").value = ""; showPicked();
 };
 $("sell").addEventListener("reset", () => { picked = []; showPicked(); });
+
+$("rcancel").onclick = () => $("report").hidden = true;
+$("report").onsubmit = async e => {
+  e.preventDefault();
+  const {about, item, after} = reporting, me = auth.currentUser.uid, button = e.submitter;
+  button.disabled = true;
+  try {
+    const ref = doc(collection(db, "reports"));
+    await setDoc(ref, {from: me, about, item, reason: `${$("rreason").value}: ${$("rtext").value.trim()}`.slice(0, 500), at: serverTimestamp()});
+    if ($("rblock").checked) await setDoc(doc(db, "users", me, "blocked", about), {at: serverTimestamp()});
+    $("report").hidden = true;
+    alert(`Report received. Reference ${ref.id.slice(0, 6).toUpperCase()}. Our team will review it.`);
+    after?.();
+  } catch (x) { fail(x); }
+  button.disabled = false;
+};
+document.addEventListener("click", e => {
+  const img = e.target.closest?.("#detail .gallery img, #detail > img, .msg img");
+  if (!img) return;
+  e.stopPropagation();
+  zoom(img.src);
+}, true);

@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 <div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
@@ -69,6 +69,7 @@
   <div id="bars"></div>
   <div id="vhead"><b id="vname"></b><button id="vclose">✕</button></div>
   <div id="vbody"><img id="vimg" alt="Vibes photo"><video id="vvid" playsinline controls hidden></video><p id="vtext"></p></div>
+  <div id="vsocial"></div>
   <button id="vseen"></button>
   <button id="vremove">Remove this vibe</button>
 </div>
@@ -126,7 +127,7 @@
 </div>
 </div>
 <div id="wipe" class="sheet" hidden>
-  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wno">Cancel</button>
+  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wboth">Delete the whole chat for both of us</button><button id="wno">Cancel</button>
 </div>
 <form id="reqform" class="sheet" hidden>
   <h2>What do you need?</h2>
@@ -148,6 +149,14 @@
   <p class="safety">Oya holds no money. Check before you pay.</p>
   <button>Send to seller</button><button type="button" id="dclose">Cancel</button>
 </form>
+<form id="report" class="sheet" hidden>
+  <h2>Report</h2>
+  <select id="rreason" aria-label="Reason" required><option value="">Choose a reason</option><option>Scam or fraud</option><option>Item or service not received</option><option>Fake or misleading</option><option>Harassment or threats</option><option>Prohibited item or content</option><option>Child safety</option><option>Other</option></select>
+  <textarea id="rtext" placeholder="What happened?" maxlength="400" required></textarea>
+  <label><input type="checkbox" id="rblock">Also block this person</label>
+  <button>Send report</button><button type="button" id="rcancel">Cancel</button>
+</form>
+<div id="comments" class="sheet" hidden><h2>Comments</h2><div id="clist"></div><input id="ctext" placeholder="Add a comment" maxlength="300"><button id="csend">Post comment</button><button id="cclose">Close</button></div>
 <form id="auth">
   <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</h1><p>Chat, call and trade with your people.</p>
   <input id="name" placeholder="Your name (new accounts)" maxlength="40">
@@ -200,7 +209,7 @@ Object.assign(window, {initializeAppCheck, ReCaptchaEnterpriseProvider, initiali
 for (const file of ["chat.js", "calls.js", "social.js", "market.js", "app.js"]) {
   await new Promise((done, stop) => {
     const script = document.createElement("script");
-    script.src = file + "?v=47"; script.onload = done; script.onerror = stop;
+    script.src = file + "?v=48"; script.onload = done; script.onerror = stop;
     document.body.append(script);
   }).catch(() => {
     document.getElementById("splash").textContent = "Oya could not load " + file + ". Upload all the files.";

@@ -155,7 +155,8 @@ function play(items, i) {
   $("vremove").onclick = () => { closeViewer(); removeStatus(d.ref).then(() => home("Vibes")).catch(fail); };
   $("vbody").onclick = e => play(items, e.clientX < innerWidth / 3 ? Math.max(0, i - 1) : i + 1);
   if (id !== auth.currentUser.uid && !prefs.noViews)
-    setDoc(doc(d.ref, "views", auth.currentUser.uid), {name: auth.currentUser.displayName || "Oya user", at: serverTimestamp()}).catch(() => {});
+    setDoc(doc(d.ref, "views", auth.currentUser.uid), {name: auth.currentUser.displayName || "Oya user", at: serverTimestamp()}, {merge: true}).catch(() => {});
+  vibeSocial(d, id);
   $("vseen").hidden = true;
   if (id === auth.currentUser.uid && !prefs.noViews) {
     const token = d.id;
@@ -164,7 +165,7 @@ function play(items, i) {
       if ($("vseen").dataset.id !== token) return;
       $("vseen").hidden = false;
       $("vseen").textContent = "👁 " + snap.size + " viewed";
-      $("vseen").onclick = () => { clearTimeout(vtimer); alert(snap.docs.map(v => v.data().name).join("\n") || "No views yet."); };
+      $("vseen").onclick = () => { clearTimeout(vtimer); alert(snap.docs.map(v => v.data().name + " " + (v.data().react ?? "")).join("\n") || "No views yet."); };
     }).catch(fail);
   }
   $("viewer").hidden = false;
@@ -282,11 +283,10 @@ async function dash() {
         card.onclick = () => detail(d);
       });
     }
-    el("p", "note", "Oya version 47");
   } catch (e) { fail(e); }
 }
 
-async function removeStatus(ref) { await wipe(collection(ref, "views")); await wipe(collection(ref, "parts")); await deleteDoc(ref); }
+async function removeStatus(ref) { await wipe(collection(ref, "comments")).catch(() => {}); await wipe(collection(ref, "views")); await wipe(collection(ref, "parts")); await deleteDoc(ref); }
 
 function setUpProfile() { newUser = false; editProfile(); }
 
@@ -495,4 +495,37 @@ async function squarePhoto(file) {
   c.width = c.height = Math.min(640, side);
   c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.85);
+}
+
+function vibeSocial(d, owner) {
+  const me = auth.currentUser.uid, bar = $("vsocial");
+  const hold = () => { clearTimeout(vtimer); $("vvid").pause(); };
+  bar.replaceChildren();
+  if (owner !== me) for (const face of ["❤️", "🔥", "😂", "😮", "👍"]) el("button", "", face, bar).onclick = () =>
+    setDoc(doc(d.ref, "views", me), {name: auth.currentUser.displayName || "Oya user", react: face, at: serverTimestamp()}, {merge: true})
+      .then(() => { [...bar.children].forEach(b => b.classList.toggle("on", b.textContent === face)); })
+      .catch(fail);
+  el("button", "", "💬 Comment", bar).onclick = () => { hold(); openComments(d, owner); };
+}
+async function openComments(d, owner) {
+  const me = auth.currentUser.uid, ref = collection(d.ref, "comments");
+  const load = async () => {
+    const docs = (await getDocs(query(ref, orderBy("at"), limit(50)))).docs;
+    $("clist").replaceChildren();
+    if (!docs.length) el("p", "meta", "No comments yet.", $("clist"));
+    docs.forEach(c => {
+      const x = c.data(), row = el("div", "about", "", $("clist"));
+      el("b", "", x.name, row); el("div", "", x.text, row);
+      if (x.from === me || owner === me) el("button", "rate", "Delete", row).onclick = () => deleteDoc(c.ref).then(load).catch(fail);
+    });
+  };
+  $("ctext").value = ""; $("comments").hidden = false;
+  $("cclose").onclick = () => { $("comments").hidden = true; closeViewer(); };
+  $("csend").onclick = async () => {
+    const text = $("ctext").value.trim();
+    if (!text) return;
+    try { await addDoc(ref, {from: me, name: auth.currentUser.displayName || "Oya user", text, at: serverTimestamp()}); $("ctext").value = ""; await load(); }
+    catch (e) { fail(e); }
+  };
+  try { await load(); } catch (e) { fail(e); }
 }

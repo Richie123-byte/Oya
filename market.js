@@ -388,14 +388,12 @@ function dealView(d) {
   if (!buying && x.status === "accepted") button("Mark as sent or ready", () => set("sent"), true);
   if (buying && x.status === "sent") button("I received it: complete deal", () => confirm("Only confirm if you received it.") && set("completed"), true);
   if (x.status === "proposed" || x.status === "accepted") button("Cancel deal", () => confirm("Cancel this deal?") && set("cancelled"));
-  if (x.status === "accepted" || x.status === "sent") button("Report a problem", async () => {
-    const reason = prompt("What went wrong?")?.trim();
-    if (!reason) return;
-    try {
-      await addDoc(collection(db, "reports"), {from: me, about: other, item: "", reason: `Deal ${d.id}: ${reason}`.slice(0, 500), at: serverTimestamp()});
-      set("disputed");
-    } catch (e) { fail(e); }
-  });
+  if (x.status === "accepted" || x.status === "sent") button("Report a problem", () => report(other, "deal:" + d.id, () => set("disputed")));
+  if (x.status === "disputed") {
+    el("p", "safety", "Your complaint is with Oya for review. Message the other person to try to settle it.", box);
+    if (buying) button("Problem solved: complete deal", () => confirm("Confirm the problem is solved?") && set("completed"), true);
+    button("Cancel this deal", () => confirm("Cancel this deal?") && set("cancelled"));
+  }
   if (x.status === "completed") {
     const note = el("input", "", "", box); note.placeholder = "Your honest review"; note.maxLength = 300;
     const row = el("div", "chips", "", box);
