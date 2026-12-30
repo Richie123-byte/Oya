@@ -37,6 +37,17 @@ function market(gigs) {
       el("h2", "", "Sell on Oya", promo); el("p", "", "Reach buyers and get enquiries in chat", promo);
       el("button", "", "Start Selling →", promo).onclick = () => $("sell").hidden = false;
     }
+    const seen = !gigs && shelf === "All" ? recentList() : [];
+    if (seen.length) {
+      el("b", "rtitle", "Recently viewed");
+      const strip = el("div", "recent", "");
+      seen.forEach(x => {
+        const tile = el("button", "", "", strip);
+        if (x.photo?.startsWith("data:image/")) el("img", "", "", tile).src = x.photo;
+        el("span", "", x.what, tile); el("b", "", x.price, tile);
+        tile.onclick = () => getDoc(doc(db, "listings", x.id)).then(p => p.exists() ? detail(p) : alert("That item is no longer available.")).catch(fail);
+      });
+    }
     el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
     const posts = latest.docs.filter(d => {
       const m = d.data();
@@ -90,23 +101,53 @@ function search() {
 }
 
 async function shrink(file, max = 700, quality = 0.7) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(img.width, img.height));
+  let img;
+  try { img = await createImageBitmap(file); }
+  catch (e) {
+    img = new Image(); img.src = URL.createObjectURL(file);
+    try { await img.decode(); } catch (x) { throw new Error("This photo format is not supported. Take a screenshot of it and post that."); }
+  }
   const c = document.createElement("canvas");
-  c.width = img.width * k; c.height = img.height * k;
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", quality);
+  let size = Math.min(max, Math.max(img.width, img.height)), out;
+  do {
+    const k = size / Math.max(img.width, img.height);
+    c.width = img.width * k; c.height = img.height * k;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    out = c.toDataURL("image/jpeg", quality);
+    size *= 0.8;
+  } while (out.length > 900000);
+  return out;
 }
 
 async function removeListing(ref) { await wipe(collection(ref, "photos")); await wipe(collection(ref, "offers")); await deleteDoc(ref); }
 
 async function stars(box, uid) {
-  const row = el("div", "stars", "", box);
+  const row = el("button", "rep", "", box);
+  row.type = "button";
   try {
     const all = (await getDocs(collection(db, "users", uid, "reviews"))).docs.map(d => d.data());
-    if (!all.length) return row.textContent = "No deal reviews yet";
-    row.textContent = `⭐ ${(all.reduce((n, r) => n + r.stars, 0) / all.length).toFixed(1)} · ${all.length} from completed deals `;
-    el("button", "rate", "Read", row).onclick = e => { e.preventDefault(); alert(all.map(r => `${r.stars}★ ${r.name}: ${r.text}`).join("\n\n")); };
+    const avg = all.length ? all.reduce((n, r) => n + r.stars, 0) / all.length : 0;
+    const starLine = n => "★".repeat(n) + "☆".repeat(5 - n);
+    el("span", "rep-score", all.length ? avg.toFixed(1) : "–", row);
+    const info = el("span", "rep-info", "", row);
+    el("span", "rep-stars", starLine(Math.round(avg)), info);
+    el("small", "", all.length ? `${all.length} review${all.length > 1 ? "s" : ""} from completed deals` : "No deal reviews yet", info);
+    el("span", "rep-go", all.length ? "›" : "", row);
+    row.onclick = () => {
+      if (!all.length) return;
+      const sheet = el("div", "sheet revs", "", document.body);
+      el("h2", "", "Reviews", sheet);
+      el("div", "rep-score", `${avg.toFixed(1)} ★`, sheet);
+      el("p", "meta", "Only people who completed a deal can review.", sheet);
+      all.forEach(r => {
+        const card = el("div", "about", "", sheet);
+        el("span", "rep-stars", starLine(r.stars), card);
+        el("b", "", r.name, card); el("div", "", r.text, card);
+      });
+      el("button", "", "Back", sheet).onclick = () => sheet.remove();
+    };
   } catch (e) { row.remove(); }
 }
 
@@ -122,7 +163,13 @@ function amount(d) {
 
 function empty(icon, text) { const box = el("div", "empty", ""); el("span", "", "", box).innerHTML = glyph(icon); el("p", "", text, box); }
 
+function recentList() { try { return JSON.parse(localStorage.getItem("recent-" + auth.currentUser.uid)) ?? []; } catch (e) { return []; } }
 function detail(d) {
+  const seenItem = d.data();
+  if (seenItem.kind !== "request" && seenItem.kind !== "gig") {
+    const keep = [{id: d.id, what: seenItem.what, price: seenItem.price, photo: seenItem.photo}, ...recentList().filter(x => x.id !== d.id)].slice(0, 6);
+    try { localStorage.setItem("recent-" + auth.currentUser.uid, JSON.stringify(keep)); } catch (e) {}
+  }
   if (d.data().kind === "request") return requestDetail(d);
   const m = d.data(), box = $("detail"), mine = m.seller === auth.currentUser.uid, gig = m.kind === "gig";
   const button = (label, run) => el("button", "", label, box).onclick = run;

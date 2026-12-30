@@ -46,7 +46,13 @@ function home(tab = "Home") {
     const others = people.filter(d => d.id !== auth.currentUser.uid && d.data()?.name);
     const add = el("button", "act", "+ Invite a friend");
     add.style.order = -2000000000; add.onclick = invite;
+    const head = el("div", "ptitle", ""); head.style.order = -2147483600;
+    el("h2", "", tab, head); el("p", "", tab === "Business" ? "Buyers, sellers and gig enquiries" : "Your personal conversations", head);
     const bar = el("div", "chips", ""); bar.style.order = -2147483000;
+    el("button", "chip", "Unread", bar).onclick = e => {
+      const only = e.target.classList.toggle("on");
+      list.querySelectorAll(".row[data-uid]").forEach(r => r.hidden = only && !unread[r.dataset.uid]);
+    };
     el("button", "chip", "Calls" + (missed ? ` (${missed})` : ""), bar).onclick = () => home("Calls");
     el("button", "chip", "Groups", bar).onclick = () => home("Groups");
     el("button", "chip", "My QR code", bar).onclick = showQR;
@@ -293,6 +299,7 @@ function setUpProfile() { newUser = false; editProfile(); }
 function groups() {
   stops.push(onSnapshot(myGroups(), snap => {
     list.replaceChildren();
+    pageTitle("Groups", "Chat with several people at once");
     el("button", "act", "+ New group").onclick = async () => {
       try {
         const all = await people();
@@ -307,7 +314,14 @@ function groups() {
       const g = d.data(), row = el("button", "row", "");
       el("span", "av", g.name[0].toUpperCase(), row);
       const info = el("div", "info", "", row);
-      el("b", "", g.name, info); el("div", "", g.members.length + " members", info);
+      el("b", "", g.name, info);
+      const last = el("div", "", g.members.length + " members", info), at = el("small", "", "", row);
+      getDocs(query(messages("g:" + d.id), orderBy("at", "desc"), limit(1))).then(s => {
+        const m = s.docs[0]?.data();
+        if (!m) return;
+        last.textContent = m.text || (m.audio ? "🎤 Voice note" : m.photo ? "📷 Photo" : "📍 Location");
+        at.textContent = time(m);
+      }).catch(() => {});
       row.onclick = () => openGroup(d.id, g);
     });
   }, fail));
@@ -428,8 +442,12 @@ async function profile(uid, name) {
       action("Message", () => !connected(k) && posts.size ? markBusiness(uid).then(() => openChat(uid, name, true)) : openChat(uid, name));
       action("Share", share);
     }
+    if (own) {
+      const missing = [!c.photo && "a photo", !c.about && "a bio", !c.username && "a username", !c.location && "your location"].filter(Boolean);
+      if (missing.length) el("button", "chip complete", `Complete your profile: add ${missing.join(", ")} →`, box).onclick = editProfile;
+    }
     const stats = el("div", "stats", "", box);
-    for (const [n, label] of [[posts.size, "Posts"], ...(own ? [[count, "Connections"]] : [])]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }
+    for (const [n, label] of [[posts.size + vibeList.length, "Posts"], ...(own ? [[count, "Connections"]] : [])]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }
     const connections = async () => {
       body.replaceChildren();
       [...tabs.children].forEach(t => t.className = "");

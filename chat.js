@@ -499,6 +499,7 @@ function hideMessage(id, bubble) {
 
 function glyph(name) {
   const paths = {
+    video: "M3 6h12v12H3ZM15 10l6-3v10l-6-3",
     cart: "M3 4h2l2.4 11h10.2l2-8H6.2M9 20h.01M17 20h.01", gigs: "M4 8h16v11H4ZM9 8V5h6v3M4 13h16", Fashion: "M12 7a2 2 0 1 0-2-2M12 7v2l9 7H3l9-7",
     "Phones & tech": "M8 3h8v18H8ZM11 18h2", Home: "M4 11 12 4l8 7v9H4ZM10 20v-5h4v5", Food: "M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-3 2-4 6-3 10h3",
     Services: "M14 6a4 4 0 0 0 4 6l-8 8-4-4 8-8", Delivery: "M3 6h11v10H3ZM14 10h4l3 3v3h-7M7 19h.01M17 19h.01", Cleaning: "M12 3v7M8 10h8l2 11H6Z",
@@ -520,3 +521,5 @@ function zoom(src) {
   el("img", "", "", box).src = src;
   box.onclick = () => box.remove();
 }
+
+function pageTitle(title, sub) { const t = el("div", "ptitle", ""); el("h2", "", title, t); el("p", "", sub, t); }

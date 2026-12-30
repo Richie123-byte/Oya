@@ -107,6 +107,7 @@ function callLog() {
   markRead("calls", Date.now()); missed = 0; showBadges();
   const draw = () => {
     list.replaceChildren();
+    pageTitle("Calls", "Your voice and video calls");
     const chips = el("div", "chips", "");
     for (const c of ["All", "Missed"]) el("button", c === only ? "chip on" : "chip", c, chips).onclick = () => { only = c; draw(); };
     const docs = latest.docs.filter(d => only === "All" || (!d.data().out && !d.data().answered));
@@ -120,6 +121,12 @@ function callLog() {
       const date = (m.at?.toDate() ?? new Date()).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
       el("div", missed ? "missed" : "", `${kind} ${m.video ? "video" : "voice"}${m.secs ? " · " + span(m.secs) : ""} · ${date}`, info);
       row.onclick = () => startCall(m.other, m.name, !!m.video);
+      const acts = el("span", "cacts", "", row);
+      for (const video of [false, true]) {
+        const b = el("span", "cact", "", acts);
+        b.innerHTML = glyph(video ? "video" : "phone");
+        b.onclick = e => { e.stopPropagation(); startCall(m.other, m.name, video); };
+      }
     });
     el("button", "link", "Clear call history").onclick = () => wipe(log).catch(fail);
   };
