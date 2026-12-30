@@ -507,3 +507,16 @@ html[data-theme] #friend .tabs button{font-size:13.5px;padding:10px}
 #detail .gallery img,#detail>img{object-fit:contain;background:#000;height:56vh;max-height:56vh;cursor:zoom-in}
 .zoom{display:flex;overflow:auto;z-index:40}
 .zoom img{margin:auto;touch-action:pinch-zoom}
+
+.ebrand{font-weight:800;font-size:13px;color:var(--blue);padding:4px 8px}
+.etabs{overflow-x:auto}
+#emopick{z-index:20}
+#viewer #vsocial{position:absolute;top:calc(72px + env(safe-area-inset-top,0px));right:12px;left:auto;bottom:auto;width:min(300px,88vw);z-index:3;background:#0b153af2;border:1px solid #1a2a66;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px}
+#viewer #vsocial[hidden]{display:none!important}
+#viewer .vfaces{display:flex;justify-content:space-between}
+#viewer .vfaces button{font-size:24px;padding:4px}
+.vreply{display:flex;gap:6px}.vreply input{flex:1;min-width:0}
+#viewer .vreply button{background:#1f6bff;border-radius:12px;padding:8px 12px}
+#targets .pickrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
+#targets .pickrow input{width:22px;height:22px;margin-left:auto}
+#targets .av{width:40px;height:40px;font-size:15px}

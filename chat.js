@@ -121,6 +121,10 @@ function openChat(uid, name, biz) {
           $("msgmenu").hidden = true;
           updateDoc(d.ref, {["react." + me]: m.react?.[me] === r ? "" : r}).catch(fail);
         };
+        el("button", "", "＋", $("reacts")).onclick = () => {
+          $("msgmenu").hidden = true;
+          pickEmoji(r => updateDoc(d.ref, {["react." + me]: r}).catch(fail));
+        };
         $("mhide").onclick = () => hideMessage(d.id, b);
         $("medit").hidden = !mine || !m.text || m.locked; $("mdel").hidden = !mine;
         $("medit").onclick = () => {
@@ -382,11 +386,24 @@ async function forward(m) {
     const [friends, mine] = await Promise.all([people(), getDocs(myGroups())]);
     const data = {forwarded: true};
     for (const k of ["text", "photo", "audio", "secs", "loc"]) if (m[k]) data[k] = m[k];
-    $("ptitle").textContent = "Forward to"; $("targets").replaceChildren();
+    const box = $("targets");
+    $("ptitle").textContent = "Forward to"; box.replaceChildren();
+    const find = el("input", "", "", box); find.placeholder = "Search people and groups";
     const all = [...friends.map(p => [idWith(p.id), p.name]), ...mine.docs.map(d => ["g:" + d.id, "👥 " + d.data().name])];
-    all.forEach(([to, name]) => el("button", "", name, $("targets")).onclick = () => {
-      send(data, to); $("pick").hidden = true; alert("Forwarded.");
+    all.forEach(([to, name]) => {
+      const row = el("label", "pickrow", "", box);
+      el("span", "av", name.replace("👥 ", "")[0].toUpperCase(), row); el("span", "", name, row);
+      const tick = el("input", "", "", row); tick.type = "checkbox"; tick.value = to;
     });
+    const go = el("button", "primary", "Select chats", box); go.disabled = true;
+    const chosen = () => [...box.querySelectorAll("input:checked")].map(x => x.value);
+    box.onchange = () => { const n = chosen().length; go.disabled = !n; go.textContent = n ? `Forward to ${n}` : "Select chats"; };
+    find.oninput = () => box.querySelectorAll(".pickrow").forEach(r => r.hidden = !r.textContent.toLowerCase().includes(find.value.toLowerCase()));
+    go.onclick = async () => {
+      const to = chosen(); go.disabled = true; $("pick").hidden = true;
+      for (const id of to) await send(data, id);
+      alert(`Forwarded to ${to.length}.`);
+    };
     $("pick").hidden = false;
   } catch (e) { fail(e); }
 }
@@ -396,20 +413,29 @@ function words(bubble, text = "") {
   el("span", only ? "big" : "", text, bubble);
 }
 
-function emojiPanel(tab) {
-  const panel = $("emojis");
+function emojiGrid(panel, tab, pick) {
   panel.replaceChildren();
+  el("div", "ebrand", "Oya Emojis", panel);
   const tabs = el("div", "etabs", "", panel), grid = el("div", "egrid", "", panel);
   for (const key in sets) {
     const b = el("button", key === tab ? "on" : "", key, tabs);
-    b.type = "button"; b.onclick = () => emojiPanel(key);
+    b.type = "button"; b.onclick = () => emojiGrid(panel, key, pick);
   }
-  for (const face of sets[tab].split(" ")) el("button", "", face, grid).onclick = () => {
+  for (const face of sets[tab]) { const b = el("button", "", face, grid); b.type = "button"; b.onclick = () => pick(face); }
+}
+function emojiPanel(tab) {
+  emojiGrid($("emojis"), tab, face => {
     const box = $("text"), at = box.selectionStart ?? box.value.length;
     if (box.value.length + face.length > 2000) return;
     box.setRangeText(face, at, box.selectionEnd ?? at, "end");
     setGo("send");
-  };
+  });
+}
+function pickEmoji(done) {
+  const sheet = $("emopick"), panel = $("emogrid");
+  sheet.hidden = false;
+  emojiGrid(panel, "😀", face => { sheet.hidden = true; done(face); });
+  $("emoclose").onclick = () => sheet.hidden = true;
 }
 
 function place(bubble, {lat, lng}) {
@@ -448,14 +474,14 @@ function askClear(chats, after) {
     try {
       for (const {uid, biz} of chats) {
         const chat = idWith(uid) + (biz ? "_biz" : "");
-        if (everyone) await wipe(everyone === "both" ? messages(chat) : query(messages(chat), where("from", "==", me)));
+        if (everyone) await wipe(query(messages(chat), where("from", "==", me)));
         await setDoc(doc(db, "users", me, "contacts", uid), {[biz ? "clearedBiz" : "cleared"]: serverTimestamp()}, {merge: true});
         markRead(chat, Date.now());
       }
       after();
     } catch (e) { fail(e); }
   };
-  $("wboth").onclick = () => run("both"); $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
+  $("wme").onclick = () => run(false); $("wall").onclick = () => run(true); $("wno").onclick = () => $("wipe").hidden = true;
   $("wipe").hidden = false;
 }
 

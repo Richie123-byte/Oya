@@ -498,14 +498,27 @@ async function squarePhoto(file) {
 }
 
 function vibeSocial(d, owner) {
-  const me = auth.currentUser.uid, bar = $("vsocial");
-  const hold = () => { clearTimeout(vtimer); $("vvid").pause(); };
-  bar.replaceChildren();
-  if (owner !== me) for (const face of ["❤️", "🔥", "😂", "😮", "👍"]) el("button", "", face, bar).onclick = () =>
-    setDoc(doc(d.ref, "views", me), {name: auth.currentUser.displayName || "Oya user", react: face, at: serverTimestamp()}, {merge: true})
-      .then(() => { [...bar.children].forEach(b => b.classList.toggle("on", b.textContent === face)); })
-      .catch(fail);
-  el("button", "", "💬 Comment", bar).onclick = () => { hold(); openComments(d, owner); };
+  const me = auth.currentUser.uid, bar = $("vsocial"), toggle = $("vmore");
+  bar.replaceChildren(); bar.hidden = true;
+  toggle.hidden = owner === me;
+  if (owner === me) return;
+  const about = d.data().text ? ` “${d.data().text.slice(0, 60)}”` : "";
+  const tell = text => send({text}, idWith(owner));
+  const react = face => setDoc(doc(d.ref, "views", me), {name: auth.currentUser.displayName || "Oya user", react: face, at: serverTimestamp()}, {merge: true})
+    .then(() => tell(`${face} Reacted to your vibe${about}`)).then(() => bar.hidden = true).catch(fail);
+  toggle.onclick = () => { clearTimeout(vtimer); $("vvid").pause(); bar.hidden = !bar.hidden; };
+  const faces = el("div", "vfaces", "", bar);
+  for (const face of ["❤️", "🔥", "😂", "😮", "👍"]) el("button", "", face, faces).onclick = () => react(face);
+  el("button", "", "＋", faces).onclick = () => pickEmoji(react);
+  const row = el("div", "vreply", "", bar), input = el("input", "", "", row);
+  input.placeholder = "Reply in chat"; input.maxLength = 300;
+  el("button", "", "Send", row).onclick = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    await tell(`💬 Replied to your vibe${about}: ${text}`);
+    bar.hidden = true;
+  };
 }
 async function openComments(d, owner) {
   const me = auth.currentUser.uid, ref = collection(d.ref, "comments");

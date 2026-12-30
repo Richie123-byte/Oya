@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 <div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
@@ -67,7 +67,7 @@
 <input id="find" placeholder="Search chats" hidden>
 <div id="viewer" hidden>
   <div id="bars"></div>
-  <div id="vhead"><b id="vname"></b><button id="vclose">✕</button></div>
+  <div id="vhead"><b id="vname"></b><div><button id="vmore" aria-label="React or reply">😊</button><button id="vclose">✕</button></div></div>
   <div id="vbody"><img id="vimg" alt="Vibes photo"><video id="vvid" playsinline controls hidden></video><p id="vtext"></p></div>
   <div id="vsocial"></div>
   <button id="vseen"></button>
@@ -106,6 +106,7 @@
   <h2>New group</h2><input id="gname" placeholder="Group name" maxlength="40" required><div id="gpeople"></div>
   <button>Create group</button><button type="button" id="gclose">Cancel</button>
 </form>
+<div id="emopick" class="sheet" hidden><div id="emogrid"></div><button id="emoclose">Cancel</button></div>
 <div id="pick" class="sheet" hidden><b id="ptitle"></b><div id="targets"></div><button id="pclose2">Cancel</button></div>
 <div id="qr" class="sheet" hidden><h2>My QR code</h2><div id="qrbox"></div><p>Friends can scan this with their phone camera to chat with you.</p><button id="qshare">Share link</button><button id="qclose">Back</button></div>
 <div id="intro" role="dialog" aria-label="Discover Oya" hidden>
@@ -127,7 +128,7 @@
 </div>
 </div>
 <div id="wipe" class="sheet" hidden>
-  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wboth">Delete the whole chat for both of us</button><button id="wno">Cancel</button>
+  <b id="wtitle"></b><button id="wme">Delete for me</button><button id="wall">Delete for me, and remove my messages for everyone</button><button id="wno">Cancel</button>
 </div>
 <form id="reqform" class="sheet" hidden>
   <h2>What do you need?</h2>
@@ -209,7 +210,7 @@ Object.assign(window, {initializeAppCheck, ReCaptchaEnterpriseProvider, initiali
 for (const file of ["chat.js", "calls.js", "social.js", "market.js", "app.js"]) {
   await new Promise((done, stop) => {
     const script = document.createElement("script");
-    script.src = file + "?v=48"; script.onload = done; script.onerror = stop;
+    script.src = file + "?v=49"; script.onload = done; script.onerror = stop;
     document.body.append(script);
   }).catch(() => {
     document.getElementById("splash").textContent = "Oya could not load " + file + ". Upload all the files.";

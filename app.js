@@ -417,12 +417,17 @@ $("pdel").onclick = async () => {
   } catch (e) { fail(e); }
 };
 
+const emojiRange = (a, b) => Array.from({length: b - a + 1}, (_, i) => String.fromCodePoint(a + i)).filter(c => /\p{Emoji_Presentation}/u.test(c));
 const sets = {
-  "😀": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤫 😎 🤩 🥳 😏 😒 😔 😢 😭 😤 😡 🤯 😳 🥺 😱 😴",
-  "👍": "👍 👎 👏 🙌 🙏 🤝 👊 ✊ 🤞 ✌️ 🤟 👌 🤌 👋 💪 🫶 👀 🫡 🤦 🤷 💃 🕺",
-  "❤️": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💯 🔥 ✨ ⭐ 🎉 🎊 🎁 🎂 🌹",
-  "🍔": "🍔 🍟 🍕 🌭 🍗 🍛 🍚 🍲 🥘 🍜 🍞 🍌 🍉 🥭 🍍 ☕ 🥤 🍻",
-  "⚽": "⚽ 🏀 🏆 🎮 🎵 🎬 🚗 ✈️ 🏠 💼 💰 💸 📱 💻 📸 🌍 🇳🇬 🇬🇭 🇰🇪 🇿🇦"
+  "😀": [...emojiRange(0x1F600, 0x1F644), ...emojiRange(0x1F910, 0x1F92F), ...emojiRange(0x1F970, 0x1F97A), ...emojiRange(0x1F645, 0x1F64F)],
+  "👍": [...emojiRange(0x1F440, 0x1F487), ...emojiRange(0x1F918, 0x1F91F), ...emojiRange(0x1FAF0, 0x1FAF8), "✌️", "✊", "✋", "💪"],
+  "❤️": ["❤️", ...emojiRange(0x1F493, 0x1F49F), "🧡", "🤍", "🤎", "🖤", "✨", "⭐", "🔥", "💯", ...emojiRange(0x1F380, 0x1F393)],
+  "🐶": [...emojiRange(0x1F400, 0x1F43E), ...emojiRange(0x1F980, 0x1F9AE), ...emojiRange(0x1F330, 0x1F344)],
+  "🍔": [...emojiRange(0x1F345, 0x1F37F), ...emojiRange(0x1F950, 0x1F96F)],
+  "⚽": ["⚽", "⚾", ...emojiRange(0x1F3A0, 0x1F3CF), ...emojiRange(0x1F94A, 0x1F94F)],
+  "🚗": [...emojiRange(0x1F680, 0x1F6C5), ...emojiRange(0x1F3E0, 0x1F3F0), ...emojiRange(0x1F300, 0x1F320)],
+  "💡": [...emojiRange(0x1F4AB, 0x1F4FF), ...emojiRange(0x1F500, 0x1F53D)],
+  "🏳️": "🇳🇬 🇬🇭 🇰🇪 🇿🇦 🇪🇬 🇪🇹 🇨🇲 🇸🇳 🇨🇮 🇹🇿 🇺🇬 🇷🇼 🇿🇲 🇿🇼 🇲🇦 🇬🇧 🇺🇸 🇨🇦 🇫🇷 🇩🇪 🇮🇹 🇪🇸 🇵🇹 🇧🇷 🇨🇳 🇮🇳 🇯🇵 🇦🇪 🇸🇦".split(" ")
 };
 $("emo").onclick = () => {
   $("emojis").hidden = !$("emojis").hidden;
