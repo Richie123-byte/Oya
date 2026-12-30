@@ -12,9 +12,9 @@
 <meta property="og:image" content="https://richie123-byte.github.io/Oya/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png?v=2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <div id="splash"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="22" cy="26" r="20" fill="#fff"/><circle cx="22" cy="26" r="9.5" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="38" cy="10" r="7" fill="#ff8a3d" stroke="none"/></svg>Oya</div>
@@ -210,7 +210,7 @@ Object.assign(window, {initializeAppCheck, ReCaptchaEnterpriseProvider, initiali
 for (const file of ["chat.js", "calls.js", "social.js", "market.js", "app.js"]) {
   await new Promise((done, stop) => {
     const script = document.createElement("script");
-    script.src = file + "?v=49"; script.onload = done; script.onerror = stop;
+    script.src = file + "?v=50"; script.onload = done; script.onerror = stop;
     document.body.append(script);
   }).catch(() => {
     document.getElementById("splash").textContent = "Oya could not load " + file + ". Upload all the files.";

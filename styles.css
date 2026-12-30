@@ -520,3 +520,13 @@ html[data-theme] #friend .tabs button{font-size:13.5px;padding:10px}
 #targets .pickrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
 #targets .pickrow input{width:22px;height:22px;margin-left:auto}
 #targets .av{width:40px;height:40px;font-size:15px}
+
+#vbody img,#vbody video{object-fit:contain!important}
+html[data-theme] .rep,html[data-theme] .sheet button.rep{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(120deg,var(--card),var(--soft));color:var(--text);flex:none;font:inherit}
+.rep-score{font-size:30px;font-weight:800;letter-spacing:-1px}
+.rep-info{display:grid;gap:2px;flex:1}
+.rep-info small{color:var(--muted);font-size:12.5px}
+.rep-stars{color:#ffc531;letter-spacing:2px;font-size:16px}
+.rep-go{font-size:26px;color:var(--muted)}
+.revs{top:0;z-index:12;max-height:none}
+.av.pav.ring{box-shadow:0 0 0 4px var(--blue)!important}

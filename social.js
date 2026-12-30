@@ -393,6 +393,8 @@ async function profile(uid, name) {
     el("button", "cback", "←", cover).onclick = () => $("friend").hidden = true;
     const face = el("span", "av pav", name[0].toUpperCase(), box);
     if (c.photo?.startsWith("data:image/")) face.onclick = () => zoom(c.photo);
+    const vibeList = vibes.docs.filter(d => Date.now() - (d.data().at?.toMillis() ?? Date.now()) < 86400000).reverse().map(d => ({d, id: uid, name}));
+    if (vibeList.length) { face.classList.add("ring"); face.onclick = () => play(vibeList, 0); el("button", "chip", "▶ View vibes", box).onclick = () => play(vibeList, 0); }
     if (c.photo?.startsWith("data:image/")) { face.textContent = ""; el("img", "", "", face).src = c.photo; }
     el("h2", "", name, box);
     el("div", "meta", [c.username && "@" + c.username, user.data()?.verified && "✓ Verified email", c.occupation, c.location].filter(Boolean).join(" · "), box);
@@ -461,6 +463,7 @@ async function profile(uid, name) {
         if (m.photo?.startsWith("data:image/")) el("img", "", "", tile).src = m.photo;
         el("div", "", m.what ?? (m.video ? "🎬 Video " + m.text : m.text), tile);
         if (m.price) { el("div", "price", m.price, tile); tile.onclick = () => { $("friend").hidden = true; detail(d); }; }
+        else tile.onclick = () => play(vibeList, Math.max(0, vibeList.findIndex(x => x.d.id === d.id)));
       });
     };
     for (const t of ["Posts", "Market", "Gigs", "About"]) el("button", "", t, tabs).onclick = () => show(t);
