@@ -353,7 +353,8 @@ function watchUnread(me) {
       if (!lastRead(key)) markRead(key, Date.now());
       const since = lastRead(key), isNew = m => m.from !== me && (m.at?.toMillis() ?? 0) > since;
       unread[key] = chatId === key && !$("back").hidden ? 0 : s.docs.filter(d => isNew(d.data())).length;
-      if (!first && unread[key] && s.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
+      let quiet = false; try { quiet = !!localStorage.getItem("mute-" + key); } catch (e) {}
+      if (!first && !quiet && unread[key] && s.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
       first = false; showBadges();
     }, () => {});
   }), () => {});
@@ -569,4 +570,22 @@ document.addEventListener("touchend", () => {
   if (dx < 55) return;
   bubble.click();
   if (!$("mreply").hidden) $("mreply").click(); else $("msgmenu").hidden = true;
+});
+
+// swipe to go back
+let pull = null;
+document.addEventListener("touchstart", e => {
+  const skip = e.target.closest?.(".tiles, .stories, .recent, .gallery, .chips, .etabs, .media-grid, input, textarea, select, #viewer, #call, #intro");
+  pull = skip ? null : {x: e.touches[0].clientX, y: e.touches[0].clientY, onMessage: !!e.target.closest?.("main.chat .msg")};
+}, {passive: true});
+document.addEventListener("touchend", e => {
+  if (!pull) return;
+  const dx = e.changedTouches[0].clientX - pull.x, dy = Math.abs(e.changedTouches[0].clientY - pull.y);
+  const edge = pull.x < 30 && dx > 70, left = dx < -120 && !pull.onMessage;
+  pull = null;
+  if (!(edge || left) || dy > 60) return;
+  const top = [...document.querySelectorAll(".zoom, .sheet:not([hidden]), #sell:not([hidden])")].pop();
+  if (top) return top.classList.contains("zoom") || top.classList.contains("revs") ? top.remove() : void (top.hidden = true);
+  if (!$("back").hidden) return $("back").click();
+  if (auth.currentUser && !nav.hidden && !nav.querySelector('[data-t="Home"]').classList.contains("on")) home();
 });
