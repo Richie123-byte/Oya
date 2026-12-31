@@ -548,7 +548,7 @@ $("bell").onclick = async () => {
   try {
     const calls = (await getDocs(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(30)))).docs
       .map(d => d.data()).filter(m => !m.out && !m.answered);
-    const chats = await Promise.all(Object.entries(unread).filter(([, n]) => n)
+    const chats = await Promise.all(Object.entries(unread).filter(([k, n]) => n && !k.startsWith("g:"))
       .map(async ([key, n]) => { const id = key.replace("biz:", ""); return {id, n, biz: key !== id, name: (await getDoc(doc(db, "users", id))).data()?.name ?? "Someone"}; }));
     if (v !== view) return;
     chats.forEach(c => notify("Messages", c.biz ? "gigs" : "chat", `${c.n} new ${c.biz ? "business " : ""}message(s) from ${c.name}`, () => openChat(c.id, c.name, c.biz)));

@@ -54,7 +54,8 @@ function home(tab = "Home") {
       list.querySelectorAll(".row[data-uid]").forEach(r => r.hidden = only && !unread[r.dataset.uid]);
     };
     el("button", "chip", "Calls" + (missed ? ` (${missed})` : ""), bar).onclick = () => home("Calls");
-    el("button", "chip", "Groups", bar).onclick = () => home("Groups");
+    const newInGroups = Object.entries(unread).reduce((n, [k, x]) => n + (k.startsWith("g:") ? x : 0), 0);
+    el("button", "chip", "Groups" + (newInGroups ? ` (${newInGroups})` : ""), bar).onclick = () => home("Groups");
     el("button", "chip", "My QR code", bar).onclick = showQR;
     
     const business = tab === "Business", waiting = Object.entries(unread).reduce((n, [k, v]) => n + (k.startsWith("biz:") ? v : 0), 0);
@@ -323,6 +324,8 @@ function groups() {
         at.textContent = time(m);
       }).catch(() => {});
       row.onclick = () => openGroup(d.id, g);
+      row.dataset.uid = "g:" + d.id; el("span", "badge", "", row);
+      showBadges();
     });
   }, fail));
 }
@@ -330,32 +333,25 @@ function groups() {
 async function openGroup(gid, g) {
   screen(g.name, true);
   $("callbtn").hidden = $("vidbtn").hidden = true;
+  $("send").hidden = !!g.adminsOnly && g.owner !== auth.currentUser.uid;
   chatId = "g:" + gid;
   const me = auth.currentUser.uid, v = view, id = chatId;
-  $("more").onclick = async () => {
-    const ref = doc(db, "groups", gid);
-    $("ptitle").textContent = g.name; $("targets").replaceChildren();
-    const option = (label, run) => el("button", "", label, $("targets")).onclick = () => { $("pick").hidden = true; run(); };
-    option("📍 Share my location", () => shareLocation("g:" + gid));
-    option("Leave group", () => confirm("Leave this group?") && updateDoc(ref, {members: arrayRemove(me)}).then(() => home("Groups")).catch(fail));
-    $("pick").hidden = false;
-    if (g.owner !== me) return;
-    try {
-      (await people()).filter(p => !g.members.includes(p.id)).forEach(p => option("Add " + p.name, () =>
-        updateDoc(ref, {members: arrayUnion(p.id)}).then(() => { g.members.push(p.id); alert(p.name + " added."); openGroup(gid, g); }).catch(fail)));
-    } catch (e) { fail(e); }
-  };
+  $("more").onclick = () => groupInfo(gid, g);
+  $("title").onclick = () => groupInfo(gid, g);
   const names = Object.fromEntries(await Promise.all(g.members.map(async u => [u, await nameOf(u).catch(() => null)])));
   if (v !== view) return;
   stops.push(onSnapshot(query(messages(id), orderBy("at", "desc"), limit(100)), snap => {
     list.replaceChildren();
+    if (g.about) el("div", "day", g.about);
+    const newest = snap.docs[0]?.data().at?.toMillis();
+    if (!document.hidden) { markRead(id, newest ?? Date.now()); unread[id] = 0; showBadges(); }
     [...snap.docs].reverse().filter(d => !blocked.has(d.data().from) && !hiddenIds().has(d.id)).forEach(d => {
       const m = d.data(), mine = m.from === me, b = el("div", mine ? "msg me" : "msg", "");
       if (!mine) el("b", "who3", names[m.from] ?? "Former member", b);
       if (m.forwarded) el("div", "fwd", "↪ Forwarded", b);
       if (m.loc) place(b, m.loc);
       else if (m.audio?.startsWith("data:audio/")) voice(b, d.id, m);
-      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; }
+      else if (m.photo?.startsWith("data:image/")) { const img = el("img", "", "", b); img.src = m.photo; img.alt = "Photo"; img.onclick = e => { e.stopPropagation(); zoom(m.photo); }; }
       else words(b, m.text);
       el("small", "", time(m), b);
       b.onclick = () => {
@@ -369,6 +365,39 @@ async function openGroup(gid, g) {
     });
     list.scrollTop = list.scrollHeight;
   }, fail));
+}
+async function groupInfo(gid, g) {
+  const me = auth.currentUser.uid, owner = g.owner === me, ref = doc(db, "groups", gid), box = $("detail");
+  box.replaceChildren(); box.dataset.id = "group-" + gid; box.hidden = false;
+  const button = (label, run, into = box) => el("button", "", label, into).onclick = run;
+  const change = (data, after) => updateDoc(ref, data).then(() => { Object.assign(g, after); groupInfo(gid, g); }).catch(fail);
+  el("span", "av gbig", g.name[0].toUpperCase(), box);
+  el("h2", "", g.name, box); el("p", "meta", g.about || "No description yet", box);
+  if (owner) {
+    button("✎ Change name", () => { const t = prompt("Group name", g.name)?.trim().slice(0, 40); if (t) change({name: t}, {name: t}); });
+    button("✎ Change description", () => { const t = prompt("Description", g.about ?? "")?.trim().slice(0, 200); if (t !== undefined) change({about: t}, {about: t}); });
+    button(g.adminsOnly ? "💬 Let everyone send messages" : "🔒 Only admin can send messages", () => change({adminsOnly: !g.adminsOnly}, {adminsOnly: !g.adminsOnly}));
+  }
+  button("📍 Share my location", () => { box.hidden = true; shareLocation("g:" + gid); });
+  el("b", "", "Shared photos", box);
+  const media = el("div", "media-grid", "", box);
+  el("b", "", `${g.members.length} members`, box);
+  const rows = el("div", "members", "", box);
+  button("Leave group", () => confirm("Leave this group?") && updateDoc(ref, {members: arrayRemove(me)}).then(() => { box.hidden = true; home("Groups"); }).catch(fail));
+  button("Back to chat", () => { box.hidden = true; openGroup(gid, g); });
+  try {
+    for (const uid of g.members) {
+      const row = el("div", "member", "", rows), name = (await nameOf(uid)) ?? "Former member";
+      person(el("span", "av", name[0].toUpperCase(), row), uid, name, true);
+      el("span", "", name + (uid === me ? " (you)" : "") + (uid === g.owner ? " · Admin" : ""), row);
+      if (owner && uid !== me) button("Remove", () => confirm(`Remove ${name}?`) && change({members: arrayRemove(uid)}, {members: g.members.filter(x => x !== uid)}), row);
+    }
+    if (owner) (await people()).filter(p => !g.members.includes(p.id)).forEach(p =>
+      button("+ Add " + p.name, () => change({members: arrayUnion(p.id)}, {members: [...g.members, p.id]}), rows));
+    const recent = await getDocs(query(messages("g:" + gid), orderBy("at", "desc"), limit(60)));
+    recent.docs.map(d => d.data().photo).filter(p => p?.startsWith("data:image/")).forEach(src => { const img = el("img", "", "", media); img.src = src; img.onclick = () => zoom(src); });
+    if (!media.children.length) el("small", "meta", "No photos yet.", media);
+  } catch (e) { fail(e); }
 }
 
 function showQR() {
@@ -403,6 +432,7 @@ async function profile(uid, name) {
     name = user.data()?.name ?? name;
     const cover = el("div", "cover", "", box);
     const backdrop = c.cover || c.photo;
+    if (backdrop) cover.addEventListener("click", e => { if (!e.target.closest("button")) zoom(backdrop); });
     if (backdrop?.startsWith("data:image/")) el("img", "", "", cover).src = backdrop;
     el("button", "cback", "←", cover).onclick = () => $("friend").hidden = true;
     const face = el("span", "av pav", name[0].toUpperCase(), box);
@@ -432,7 +462,7 @@ async function profile(uid, name) {
     };
     const remove = () => update({mine: false, request: false, accepted: false, requested: false}, {request: false, accepted: false});
     if (c.shop) action("Store", () => { $("friend").hidden = true; storefront(uid); });
-    if (own) { action("My deals", () => { $("friend").hidden = true; home("Deals"); }); action("Edit profile", editProfile, true); action("Share profile", share); }
+    if (own) { action("My deals" + (dealAlerts ? ` (${dealAlerts})` : ""), () => { $("friend").hidden = true; home("Deals"); }); action("Edit profile", editProfile, true); action("Share profile", share); }
     else {
       const k = link.data() ?? {};
       if (connected(k)) action("✓ Connected", () => confirm("Remove this connection?") && remove());
@@ -441,10 +471,6 @@ async function profile(uid, name) {
       else action("Add Connection", () => update({mine: true, requested: true, personal: true}, {request: true}), true);
       action("Message", () => !connected(k) && posts.size ? markBusiness(uid).then(() => openChat(uid, name, true)) : openChat(uid, name));
       action("Share", share);
-    }
-    if (own) {
-      const missing = [!c.photo && "a photo", !c.about && "a bio", !c.username && "a username", !c.location && "your location"].filter(Boolean);
-      if (missing.length) el("button", "chip complete", `Complete your profile: add ${missing.join(", ")} →`, box).onclick = editProfile;
     }
     const stats = el("div", "stats", "", box);
     for (const [n, label] of [[posts.size + vibeList.length, "Posts"], ...(own ? [[count, "Connections"]] : [])]) { const cell = el("div", "", "", stats); el("b", "", String(n), cell); el("small", "", label, cell); if (own && label === "Connections") cell.onclick = () => connections(); }

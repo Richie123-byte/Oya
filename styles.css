@@ -543,3 +543,14 @@ html[data-theme] .rep,html[data-theme] .sheet button.rep{display:flex;align-item
 .complete{flex:none}
 html[data-theme] .row{transition:transform .15s}
 html[data-theme] .row:active{transform:scale(.98)}
+
+.msg{transition:transform .15s;touch-action:pan-y}
+.cover{cursor:pointer}
+.save{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#fff;color:#0b153a;padding:10px 22px;border-radius:20px;font-weight:700;text-decoration:none}
+.gbig{align-self:center;width:90px;height:90px;font-size:36px}
+.media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:none}
+.media-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.members{display:flex;flex-direction:column;gap:8px;flex:none}
+.member{display:flex;align-items:center;gap:10px}
+.member .av{width:40px;height:40px;font-size:15px}
+.sheet .member button{margin-left:auto;padding:6px 12px}

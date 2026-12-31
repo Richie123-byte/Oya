@@ -326,6 +326,11 @@ function lastRead(id) { try { return Number(localStorage.getItem("read-" + id)) 
 function markRead(id, t) { try { localStorage.setItem("read-" + id, t); } catch (e) {} }
 
 function showBadges() {
+  const me2 = nav.querySelector('[data-t="Profile"]');
+  if (me2) {
+    const dot = me2.querySelector(".badge") ?? el("span", "badge", "", me2);
+    dot.textContent = dealAlerts; dot.hidden = !dealAlerts;
+  }
   const label = n => n > 9 ? "9+" : String(n);
   const tab = nav.querySelector('[data-t="Chats"]');
   const mark = tab.querySelector(".badge") ?? el("span", "badge", "", tab);
@@ -340,6 +345,23 @@ function showBadges() {
 }
 
 function watchUnread(me) {
+  watchers.groups = onSnapshot(query(collection(db, "groups"), where("members", "array-contains", me)), snap => snap.docs.forEach(g => {
+    const key = "g:" + g.id;
+    if (watchers[key]) return;
+    let first = true;
+    watchers[key] = onSnapshot(query(messages(key), orderBy("at", "desc"), limit(10)), s => {
+      if (!lastRead(key)) markRead(key, Date.now());
+      const since = lastRead(key), isNew = m => m.from !== me && (m.at?.toMillis() ?? 0) > since;
+      unread[key] = chatId === key && !$("back").hidden ? 0 : s.docs.filter(d => isNew(d.data())).length;
+      if (!first && unread[key] && s.docChanges().some(c => c.type === "added" && isNew(c.doc.data()))) beep();
+      first = false; showBadges();
+    }, () => {});
+  }), () => {});
+  const due = {};
+  for (const side of ["buyer", "seller"]) watchers["deals-" + side] = onSnapshot(query(collection(db, "deals"), where(side, "==", me), limit(50)), s => {
+    due[side] = s.docs.filter(needsMe).length;
+    dealAlerts = (due.buyer || 0) + (due.seller || 0); showBadges();
+  }, () => {});
   watchers.calls = onSnapshot(query(collection(db, "users", me, "history"), orderBy("at", "desc"), limit(20)), snap => {
     const since = lastRead("calls");
     missed = snap.docs.filter(d => { const m = d.data(); return !m.out && !m.answered && (m.at?.toMillis() ?? Date.now()) > since; }).length;
@@ -519,7 +541,32 @@ function person(av, uid, name, paint) {
 function zoom(src) {
   const box = el("div", "zoom", "", document.body);
   el("img", "", "", box).src = src;
+  const save = el("a", "save", "⬇ Save", box);
+  save.href = src; save.download = "oya-photo.jpg"; save.onclick = e => e.stopPropagation();
   box.onclick = () => box.remove();
 }
 
 function pageTitle(title, sub) { const t = el("div", "ptitle", ""); el("h2", "", title, t); el("p", "", sub, t); }
+
+let dealAlerts = 0;
+// swipe a message to reply
+let swipe = null;
+document.addEventListener("touchstart", e => {
+  const bubble = e.target.closest?.("main.chat .msg");
+  swipe = bubble && !e.target.closest("button, a") ? {bubble, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0} : null;
+}, {passive: true});
+document.addEventListener("touchmove", e => {
+  if (!swipe) return;
+  const dx = e.touches[0].clientX - swipe.x;
+  if (Math.abs(e.touches[0].clientY - swipe.y) > Math.abs(dx)) return;
+  swipe.dx = Math.max(0, Math.min(dx, 80));
+  swipe.bubble.style.transform = `translateX(${swipe.dx}px)`;
+}, {passive: true});
+document.addEventListener("touchend", () => {
+  if (!swipe) return;
+  const {bubble, dx} = swipe;
+  swipe = null; bubble.style.transform = "";
+  if (dx < 55) return;
+  bubble.click();
+  if (!$("mreply").hidden) $("mreply").click(); else $("msgmenu").hidden = true;
+});

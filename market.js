@@ -12,7 +12,7 @@ function market(gigs) {
   $("sellclose").onclick = () => { $("sell").reset(); delete $("sell").dataset.edit; $("sell").querySelector("button").textContent = "Post"; $("sell").hidden = true; };
   $("find").hidden = false; $("find").value = ""; $("find").placeholder = gigs ? "Search jobs or city" : "Search items or city";
   let region = "", order = "Newest", shelf = "All", cat = "All", latest, saved = savedIds();
-  const cats = gigs ? ["Delivery", "Cleaning", "Tech", "Tutoring", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
+  const cats = gigs ? ["Home services", "Tech", "Events", "Other"] : ["Fashion", "Phones & tech", "Home", "Food", "Services", "Other"];
   $("cat").replaceChildren(...cats.map(c => new Option(c)));
   list.className = gigs ? "store" : "shop";
   const featured = d => (d.data().featuredUntil?.toMillis?.() ?? 0) > Date.now();
@@ -45,7 +45,8 @@ function market(gigs) {
         const tile = el("button", "", "", strip);
         if (x.photo?.startsWith("data:image/")) el("img", "", "", tile).src = x.photo;
         el("span", "", x.what, tile); el("b", "", x.price, tile);
-        tile.onclick = () => getDoc(doc(db, "listings", x.id)).then(p => p.exists() ? detail(p) : alert("That item is no longer available.")).catch(fail);
+        const forget = () => { tile.remove(); try { localStorage.setItem("recent-" + auth.currentUser.uid, JSON.stringify(recentList().filter(y => y.id !== x.id))); } catch (e) {} };
+        getDoc(doc(db, "listings", x.id)).then(p => p.exists() ? tile.onclick = () => detail(p) : forget()).catch(() => {});
       });
     }
     el("button", "act", gigs ? "+ Post a job" : "+ Sell").onclick = () => $("sell").hidden = !$("sell").hidden;
