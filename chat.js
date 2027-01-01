@@ -31,7 +31,7 @@ function clear() {
 function screen(title, inChat) {
   clear();
   $("title").textContent = title;
-  if (title === "Oya") $("title").insertAdjacentHTML("afterbegin", LOGO);
+  if (title === "Oya") { $("title").innerHTML = LOGO; $("title").setAttribute("aria-label", "Oya"); } else $("title").removeAttribute("aria-label");
   $("send").hidden = $("back").hidden = $("callbtn").hidden = $("more").hidden = $("vidbtn").hidden = !inChat;
   nav.hidden = $("out").hidden = $("prof").hidden = $("bell").hidden = inChat;
   list.className = inChat ? "chat" : "";

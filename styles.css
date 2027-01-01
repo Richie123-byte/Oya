@@ -568,3 +568,20 @@ html[data-theme] .row:active{transform:scale(.98)}
 .macts{display:flex;gap:6px;margin-left:auto}
 .sheet .macts button{font-size:12px;padding:6px 10px;border-radius:10px}
 html[data-theme] .sheet button.danger{color:#ff5a5a}
+
+#intro{background:radial-gradient(circle at 85% 0,#2f6bff99,transparent 40%),radial-gradient(circle at 0 35%,#7a3dff55,transparent 35%),#060c28!important}
+#intro .art.scene{animation:none;max-width:420px}
+.scene .float{animation:bob 4s ease-in-out infinite}
+.scene .slow{animation-duration:5.5s;animation-delay:-2s}
+.scene .blob{transform-origin:170px 180px;animation:pulse2 6s ease-in-out infinite}
+.scene .b2{animation-delay:-3s}
+@keyframes bob{50%{transform:translateY(-7px)}}
+@keyframes pulse2{50%{transform:scale(1.08)}}
+#intro h1{background:linear-gradient(90deg,#fff,#8fb4ff 60%,#ffb37a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#introfeatures article{background:linear-gradient(145deg,#14225cdd,#0b153acc);box-shadow:0 14px 30px #0005;transition:transform .2s}
+#introfeatures article:active{transform:scale(.97)}
+#introfeatures svg{width:52px!important;height:52px!important;padding:12px;border-radius:16px;background:linear-gradient(135deg,#2f6bff,#7a3dff);color:#fff}
+#introfeatures article:nth-child(2) svg{background:linear-gradient(135deg,#ff8a3d,#ff4d6d)}
+#introfeatures article:nth-child(4) svg{background:linear-gradient(135deg,#22c55e,#0ea5a4)}
+header b .logo{width:36px;height:36px;margin:0}
+#splash .logo{width:96px;height:96px;margin:0}
